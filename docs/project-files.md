@@ -417,6 +417,12 @@ inside the project's own folder or was chosen in Scratch Disks on this computer 
 `autoSave.scratchFolders`). Otherwise FilmCraft uses the default location and says so when the
 project opens. Folders on another computer or a device are never used.
 
+When Project Auto Save points to a custom folder, each saved project uses its own
+`Auto-Save-<key>` subfolder there. The key comes from the absolute project path, so two
+projects with the same filename keep separate version limits. Moving or renaming a project
+starts a new history. Older copies in the shared folder stay there and can still be opened
+with File ▸ Open Project. The default location and never-saved projects are unchanged.
+
 Preferences are stored in `<data dir>/preferences.json`. The `prefs.*` commands read and change them.
 
 ## Crash recovery

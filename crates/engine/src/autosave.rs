@@ -1329,18 +1329,13 @@ impl Worker {
 
     fn auto_save(&mut self) -> Result<PathBuf, String> {
         let Some(s) = &self.latest else { return Err("nothing to save".into()) };
-        let scratch = crate::project_tools::trusted_scratch(s.project.settings.scratch.auto_save.as_deref(), s.path.as_deref(), &self.prefs.scratch_folders);
-        let (dir, name) = match (&s.path, scratch) {
-            // Project Settings ▸ Scratch Disks ▸ Project Auto Save
-            (Some(p), Some(scratch)) => {
-                let p = Path::new(p);
-                (scratch, p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| s.project.name.clone()))
+        let (dir, name) = match &s.path {
+            Some(p) => {
+                let dir = crate::project_tools::project_auto_save_dir(&s.project, p, &self.prefs.scratch_folders);
+                let name = Path::new(p).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| s.project.name.clone());
+                (dir, name)
             }
-            (Some(p), None) => {
-                let p = Path::new(p);
-                (names::auto_save_dir(p), p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| s.project.name.clone()))
-            }
-            (None, _) => (self.data_dir.join(names::AUTO_SAVE_DIR), s.project.name.clone()),
+            None => (self.data_dir.join(names::AUTO_SAVE_DIR), s.project.name.clone()),
         };
         let unix = unix_now();
         let t0 = Instant::now();

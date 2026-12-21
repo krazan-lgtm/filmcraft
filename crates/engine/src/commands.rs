@@ -6201,14 +6201,8 @@ fn snapshot_dirty(s: &Session) -> Result<Option<String>> {
 
 /// Where auto-saves of the current project go.
 fn auto_save_dir(s: &Session) -> std::path::PathBuf {
-    if s.path.is_some()
-        && let Some(d) =
-            crate::project_tools::trusted_scratch(s.project.settings.scratch.auto_save.as_deref(), s.path.as_deref(), &s.prefs.auto_save.scratch_folders)
-    {
-        return d;
-    }
     match (&s.path, &s.persistence) {
-        (Some(p), _) => filmcraft_format::autosave::auto_save_dir(std::path::Path::new(p)),
+        (Some(p), _) => crate::project_tools::project_auto_save_dir(&s.project, p, &s.prefs.auto_save.scratch_folders),
         (None, Some(per)) => per.data_dir.join(filmcraft_format::autosave::AUTO_SAVE_DIR),
         (None, None) => std::path::PathBuf::from(filmcraft_format::autosave::AUTO_SAVE_DIR),
     }

@@ -1023,6 +1023,24 @@ fn project_settings_general(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(general_json(&s.project.settings))
 }
 
+/// Keep each saved document's rotation separate in a shared scratch folder. The default
+/// Auto-Save directory is already next to its project and keeps its historical layout.
+pub(crate) fn project_auto_save_dir(project: &filmcraft_project::Project, path: &str, chosen: &[String]) -> std::path::PathBuf {
+    let default = || filmcraft_format::autosave::auto_save_dir(std::path::Path::new(path));
+    let Some(root) = trusted_scratch(project.settings.scratch.auto_save.as_deref(), Some(path), chosen) else { return default() };
+    let Ok(full) = std::path::absolute(path) else { return default() };
+    // Stable FNV-1a over the absolute document name. A move starts a new history. Never
+    // rotate the old shared folder, whose same-named files have no reliable owner.
+    let key = full.as_os_str().as_encoded_bytes().iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100000001b3));
+    let dir = root.join(format!("Auto-Save-{key:016x}"));
+    if let Ok(entry) = dir.symlink_metadata()
+        && !entry.is_dir()
+    {
+        return default();
+    }
+    dir
+}
+
 /// Where each scratch disk resolves to now (`Same as Project` = next to the project file, or the
 /// data directory for an unsaved project).
 pub fn scratch_paths(s: &Session) -> Value {

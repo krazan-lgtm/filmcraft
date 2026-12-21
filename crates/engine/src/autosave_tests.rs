@@ -454,6 +454,42 @@ fn journal_costs_the_ui_thread_only_a_handoff() {
 /// folder or were chosen on this computer: otherwise auto-saves and previews go to the default
 /// location, nothing is written to the named folder, and the user is told.
 #[test]
+fn shared_scratch_rotates_each_saved_project_independently() {
+    let root = tempfile::tempdir().unwrap();
+    let scratch = root.path().join("versions");
+    let legacy = filmcraft_format::autosave::write_auto_save(&scratch, "Final", 1, 0, b"legacy", 1).unwrap();
+    let mut snapshots = Vec::new();
+    for client in ["one", "two"] {
+        let dir = root.path().join(client);
+        std::fs::create_dir_all(&dir).unwrap();
+        let project = dir.join("Final.fcproj");
+        let mut s = demo();
+        start(&mut s, &dir.join("data"));
+        s.execute("prefs.set", json!({"key": "autoSave.maxVersions", "value": 1})).unwrap();
+        s.execute("file.saveAs", json!({"path": project})).unwrap();
+        s.execute("file.projectSettings.scratchDisks", json!({"autoSave": scratch})).unwrap();
+        s.execute("sequence.addEdit", json!({"seconds": 1.0})).unwrap();
+        let saved = s.execute("file.autoSaveNow", json!({})).unwrap()["path"].as_str().unwrap().to_string();
+        let list = s.execute("file.listAutoSaves", json!({})).unwrap();
+        assert_eq!(list["files"], json!([saved]));
+        assert_eq!(list["dir"], s.execute("file.autoSaveStatus", json!({})).unwrap()["autoSaveDir"]);
+        assert!(std::path::Path::new(&saved).starts_with(&scratch));
+        // Replacing the document writes a snapshot on the command thread, in the same ring.
+        let next = s.execute("file.newProject", json!({"name": "Next"})).unwrap();
+        let snapshot = std::path::PathBuf::from(next["snapshot"].as_str().unwrap());
+        assert_eq!(snapshot.parent(), std::path::Path::new(&saved).parent());
+        assert!(!std::path::Path::new(&saved).exists());
+        let listed = s.execute("file.listAutoSaves", json!({"name": "Final", "dir": snapshot.parent()})).unwrap();
+        assert_eq!(listed["files"], json!([snapshot]));
+        snapshots.push(snapshot);
+        s.shutdown();
+    }
+    assert_ne!(snapshots[0].parent(), snapshots[1].parent());
+    assert!(snapshots.iter().all(|path| path.is_file()));
+    assert_eq!(std::fs::read(legacy).unwrap(), b"legacy");
+}
+
+#[test]
 fn project_scratch_folders_outside_the_project_are_not_used() {
     let d = temp_dir("scratch-trust");
     let outside = d.join("elsewhere");
