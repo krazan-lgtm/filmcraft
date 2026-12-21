@@ -122,9 +122,34 @@ pub struct Progress {
     pace: Mutex<pace::Pace>,
     /// A time left that `Progress::eta` reports as is, for a stand-in job held for a capture.
     held_eta: Mutex<Option<std::time::Duration>>,
+    /// A native host publishing staged files holds the completion message until the final rename.
+    pending_status: Option<Mutex<String>>,
 }
 
 impl Progress {
+    /// The host will call [`Self::published`] once it has installed the output files.
+    pub fn staged() -> Self {
+        Self { pending_status: Some(Mutex::default()), ..Default::default() }
+    }
+
+    fn encoding_finished(&self, status: String) {
+        if let Some(pending) = &self.pending_status {
+            *pending.lock().unwrap_or_else(PoisonError::into_inner) = status;
+            self.set_status("Saving export");
+        } else {
+            self.set_status(status);
+            self.finished.store(true, Ordering::Release);
+        }
+    }
+
+    /// Release the success status only after the host has published the files.
+    pub fn published(&self) {
+        if let Some(pending) = &self.pending_status {
+            self.set_status(std::mem::take(&mut *pending.lock().unwrap_or_else(PoisonError::into_inner)));
+            self.finished.store(true, Ordering::Release);
+        }
+    }
+
     pub fn fraction(&self) -> f32 {
         let t = self.total.load(Ordering::Relaxed).max(1);
         self.done.load(Ordering::Relaxed) as f32 / t as f32

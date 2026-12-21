@@ -18,6 +18,20 @@ file. Buffered writes are flushed before reads through that same handle. In-memo
 sinks use their existing seekable byte buffer. Read, write and seek failures propagate as export
 errors.
 
+## Desktop export destinations
+
+For a single media file, the engine stages the encode and any caption file together in a
+temporary folder next to the destination. Direct, quick and ordinary queued exports publish
+only after a successful encode. A successful export still replaces the selected file.
+Existing outputs require enough free space for the old and new versions to coexist.
+
+Cancellation before publication or an encoding failure leaves the previous files alone.
+Publication replaces captions first and restores them if the media rename fails. If restoration
+also fails, the error identifies the recovery folder. A power loss between the two renames can
+still leave a mismatched pair. Image sequences, MXF OP-Atom sets, caller-reserved or exclusive
+outputs and in-memory sinks retain their own publication rules. With `wait: true`,
+`export.quick` and `file.exportMedia` report failures to the caller.
+
 ## Threads
 
 `export` renders on the rayon pool it is called in, so the determinism tests can run it on pools

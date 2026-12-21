@@ -1701,6 +1701,60 @@ fn quick_export_uses_and_remembers_a_preset() {
     assert!(Path::new(&dir.path("q3.mov")).exists());
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_refused_export_keeps_the_previous_movie_and_sidecar() {
+    let dir = Scratch::new("refused-pair");
+    let mut s = demo();
+    s.execute("captions.add", json!({"seconds": 0, "durationSeconds": 1.0, "text": "New captions"})).unwrap();
+    let path = dir.path("cut.mp4");
+    let captions = dir.path("cut.srt");
+    std::fs::write(&path, b"previous movie").unwrap();
+    std::fs::write(&captions, b"previous captions").unwrap();
+    crate::export_tools::REFUSE_NEXT_SPAWN.with(|refuse| refuse.set(true));
+    let error = s.execute("file.exportMedia", json!({"path": path, "format": "h264", "captionSidecar": "srt"})).unwrap_err();
+    assert!(error.to_string().contains("could not start the job"), "{error}");
+    assert_eq!(std::fs::read(path).unwrap(), b"previous movie");
+    assert_eq!(std::fs::read(captions).unwrap(), b"previous captions");
+    assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 2);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn waited_quick_export_reports_publish_failure_and_leaves_the_destination_alone() {
+    let dir = Scratch::new("quick-publish-error");
+    let mut s = demo();
+    let path = dir.path("existing");
+    let occupied = dir.path("existing.wav");
+    std::fs::create_dir(&occupied).unwrap();
+    let error = s
+        .execute("export.quick", json!({"path": path, "preset": "Waveform Audio 48 kHz 16-bit", "startSeconds": 0, "endSeconds": 0.1, "wait": true}))
+        .unwrap_err();
+    assert!(error.to_string().contains("could not publish"), "{error}");
+    assert!(Path::new(&occupied).is_dir());
+    assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 1);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_waited_export_publishes_a_pair_and_reports_only_the_final_names() {
+    let dir = Scratch::new("finished-pair");
+    let mut s = demo();
+    s.execute("captions.add", json!({"seconds": 0, "durationSeconds": 1.0, "text": "New captions"})).unwrap();
+    let path = dir.path("cut.wav");
+    let captions = dir.path("cut.srt");
+    std::fs::write(&path, b"previous audio").unwrap();
+    std::fs::write(&captions, b"previous captions").unwrap();
+    let result = s
+        .execute("file.exportMedia", json!({"path": path, "format": "wav", "captionSidecar": "srt", "startSeconds": 0, "endSeconds": 0.5, "wait": true}))
+        .unwrap();
+    assert_eq!(result["result"]["path"], path);
+    assert_eq!(result["captionSidecar"]["path"], captions);
+    assert!(std::fs::read(path).unwrap().starts_with(b"RIFF"));
+    assert!(std::fs::read_to_string(captions).unwrap().contains("New captions"));
+    assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 2);
+}
+
 #[test]
 fn ranges_resolve_and_sidecar_captions_are_written() {
     let mut s = demo();

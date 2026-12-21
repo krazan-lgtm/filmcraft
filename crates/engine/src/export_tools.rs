@@ -37,6 +37,14 @@ use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, t
 use crate::{EngineError, Event, Result, Session};
 
 mod bin;
+#[cfg(not(target_arch = "wasm32"))]
+mod staging;
+
+struct ExportTarget {
+    settings: ExportSettings,
+    #[cfg(not(target_arch = "wasm32"))]
+    stage: Option<staging::Stage>,
+}
 
 pub const FILE_FORMAT: &str = "filmcraft.export-presets";
 const LIBRARY_FILE: &str = "export-presets.json";
@@ -642,9 +650,26 @@ pub fn spawn_export(
     if let Some(dir) = Path::new(&settings.path).parent().filter(|d| !d.as_os_str().is_empty() && !s.services.export_in_memory()) {
         let _ = std::fs::create_dir_all(dir);
     }
-    let sidecar = write_sidecar(s, &project, seq, &settings)?;
     let exclusive = settings.exclusive_output;
-    let started = start_export(s, project, seq, settings, label, kind, wait);
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut stage = staging::Stage::prepare(&mut settings).map_err(|e| EngineError::Other(format!("cannot stage export to {}: {e}", settings.path)))?;
+    let sidecar = write_sidecar(s, &project, seq, &settings)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let sidecar = match (stage.as_mut(), sidecar) {
+        (Some(staged), Some(mut info)) => {
+            let path = info["path"].as_str().ok_or_else(|| EngineError::Other("missing caption path".into()))?;
+            let dest = staged.captions(path).map_err(|e| EngineError::Other(e.to_string()))?;
+            info["path"] = json!(dest);
+            Some(info)
+        }
+        (_, value) => value,
+    };
+    let target = ExportTarget {
+        settings,
+        #[cfg(not(target_arch = "wasm32"))]
+        stage,
+    };
+    let started = start_export(s, project, seq, target, label, kind, wait);
     if started.is_err() {
         // The job never ran: the exclusive sidecar written above would stay behind, and a retry
         // writes another one under a new name. A failed `write_sidecar` returned before this point.
@@ -662,10 +687,17 @@ pub(crate) fn discard_sidecar(s: &Session, exclusive: bool, sidecar: Option<&str
 }
 
 /// The part of [`spawn_export`] after the sidecar: create the exporter and start the job.
-fn start_export(s: &mut Session, project: Arc<Project>, seq: ItemId, settings: ExportSettings, label: String, kind: crate::JobKind, wait: bool) -> Result<u64> {
+fn start_export(s: &mut Session, project: Arc<Project>, seq: ItemId, target: ExportTarget, label: String, kind: crate::JobKind, wait: bool) -> Result<u64> {
+    let settings = target.settings;
     let format = settings.format;
     let id = s.next_job_id();
     let job = crate::Job::new(id, label, kind);
+    #[cfg(not(target_arch = "wasm32"))]
+    let job = if target.stage.is_some() {
+        crate::Job { progress: Arc::new(filmcraft_export::Progress::staged()), ..job }
+    } else {
+        job
+    };
     // Export always renders full-resolution media, whatever the proxy toggle says, from its own
     // copies of the files so the monitors keep their decoders.
     let provider = s.media.full_res_provider(project.clone(), s.services.clone()).own_sources().recording();
@@ -682,12 +714,19 @@ fn start_export(s: &mut Session, project: Arc<Project>, seq: ItemId, settings: E
     let run = move || {
         let r = filmcraft_export::on_own_threads(settings.max_threads, || filmcraft_export::export(&project, seq, &settings, &provider, &prog))
             .map_err(|e| e.to_string());
+        #[cfg(not(target_arch = "wasm32"))]
+        let r = match target.stage {
+            Some(stage) => r.and_then(|report| stage.publish(report, &prog)),
+            None => r,
+        };
         *offline.lock().unwrap_or_else(|x| x.into_inner()) = provider.offline_used();
-        if let Err(e) = &r {
-            *prog.error.lock().unwrap_or_else(|x| x.into_inner()) = Some(e.clone());
-            prog.finished.store(true, Ordering::Relaxed);
+        match r {
+            Ok(report) => {
+                *res.lock().unwrap_or_else(|x| x.into_inner()) = Some(Ok(report));
+                prog.published();
+            }
+            Err(error) => fail_job(&prog, &res, error),
         }
-        *res.lock().unwrap_or_else(|x| x.into_inner()) = Some(r);
     };
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
     s.jobs.push(job);
@@ -823,15 +862,22 @@ pub fn export_media(s: &mut Session, p: &Value) -> Result<Value> {
         out["poll"] = json!("jobs.list");
         out["cancel"] = json!("jobs.cancel");
     }
-    if wait && let Some(j) = s.jobs.iter().find(|j| j.id == id) {
-        let v = j.to_json();
-        if let Some(e) = v["result"]["error"].as_str() {
-            return Err(EngineError::Other(format!("export failed: {e}")));
-        }
-        out["result"] = v["result"].clone();
-        out["offlineMedia"] = offline_media_json(s, id);
+    if wait {
+        waited_result(s, id, &mut out)?;
     }
     Ok(out)
+}
+
+/// Both synchronous commands must report encoding and publication failures to the caller.
+fn waited_result(s: &Session, id: u64, out: &mut Value) -> Result<()> {
+    let job = s.jobs.iter().find(|job| job.id == id).ok_or_else(|| EngineError::Other(format!("missing export job {id}")))?;
+    let v = job.to_json();
+    if let Some(e) = v["result"]["error"].as_str() {
+        return Err(EngineError::Other(format!("export failed: {e}")));
+    }
+    out["result"] = v["result"].clone();
+    out["offlineMedia"] = offline_media_json(s, id);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1421,6 +1467,9 @@ fn quick(s: &mut Session, p: &Value) -> Result<Value> {
     s.export_queue.quick_preset = Some(used.clone());
     let mut out = json!({"job": id, "preset": used, "warnings": warnings});
     output_json(&mut out, &path, files);
+    if wait {
+        waited_result(s, id, &mut out)?;
+    }
     Ok(out)
 }
 
