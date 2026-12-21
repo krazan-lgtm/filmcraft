@@ -652,7 +652,7 @@ pub fn spawn_export(
     }
     let exclusive = settings.exclusive_output;
     #[cfg(not(target_arch = "wasm32"))]
-    let mut stage = staging::Stage::prepare(&mut settings).map_err(|e| EngineError::Other(format!("cannot stage export to {}: {e}", settings.path)))?;
+    let mut stage = staging::Stage::prepare(&mut settings).map_err(|e| EngineError::Other(format!("I/O: cannot stage export to {}: {e}", settings.path)))?;
     let sidecar = write_sidecar(s, &project, seq, &settings)?;
     #[cfg(not(target_arch = "wasm32"))]
     let sidecar = match (stage.as_mut(), sidecar) {
@@ -951,8 +951,7 @@ fn offline_media_json(s: &Session, job: u64) -> Value {
     serde_json::to_value(list).unwrap_or_else(|_| json!([]))
 }
 
-fn item_json(s: &Session, it: &QueueItem) -> Value {
-    let job = it.job.and_then(|id| s.jobs.iter().find(|j| j.id == id));
+fn item_json(s: &Session, it: &QueueItem, job: Option<&crate::Job>) -> Value {
     let (progress, status_text) = match job {
         Some(j) => (j.progress.fraction() as f64, j.progress.status.lock().unwrap_or_else(|e| e.into_inner()).clone()),
         None => (if it.status == QueueStatus::Done { 1.0 } else { it.reached.unwrap_or(0.0) }, String::new()),
@@ -1305,7 +1304,13 @@ fn enqueue(s: &mut Session, p: &Value, project: Arc<Project>, preset: Option<&Ex
 }
 
 fn queue_list_json(s: &Session) -> Value {
-    Value::Array(s.export_queue.items.iter().map(|i| item_json(s, i)).collect())
+    let items = &s.export_queue.items;
+    // Ready items have no job. Avoid scanning all session jobs on an idle, empty queue.
+    if items.iter().all(|item| item.job.is_none()) {
+        return Value::Array(items.iter().map(|item| item_json(s, item, None)).collect());
+    }
+    let jobs: std::collections::HashMap<_, _> = s.jobs.iter().map(|job| (job.id, job)).collect();
+    Value::Array(items.iter().map(|item| item_json(s, item, item.job.and_then(|id| jobs.get(&id).copied()))).collect())
 }
 
 fn queue_list(s: &mut Session, _: &Value) -> Result<Value> {

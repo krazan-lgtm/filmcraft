@@ -1,10 +1,12 @@
 use super::{CUSTOM, FilmcraftApp, Value, json};
 use craft::behavior::{DisplayOrder, EditEvent, ItemSource, Mixed, Selection};
 use craft::theme::TypeRole;
+use craft::theme::variant::Tone;
 use craft::timeline::ui::{RenderItemId, RenderQueueEvent, RenderQueueItem, RenderQueueList, RenderStatus};
-use craft::ui::contract::{Bind, Props as _, SelectMode, Show as _, ShowCollection as _};
+use craft::ui::contract::{Bind, Politeness, Props as _, SelectMode, Show as _, ShowCollection as _};
 use craft::ui::display::Text;
 use craft::ui::list::{List, ListRow};
+use craft::ui::notices::{Notice, NoticeLayout};
 
 struct Destination;
 impl DisplayOrder<u8> for Destination {
@@ -17,6 +19,11 @@ impl DisplayOrder<u8> for Destination {
 }
 impl ItemSource<u8> for Destination {}
 
+/// Only a finished item can report that its rendered output included offline media.
+fn has_missing_media(item: &Value) -> bool {
+    item["status"] == "done" && item["offlineMedia"].as_array().is_some_and(|media| !media.is_empty())
+}
+
 pub(super) fn queue_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     Text::new(tl!("Destinations")).role(TypeRole::BodyStrong).show(ui);
     let mut selected = Selection::single(0u8);
@@ -27,7 +34,9 @@ pub(super) fn queue_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         .automation_key("export.destination")
         .show_items(ui, &Destination, &mut |_, _| ListRow::new(tl!("Media File")).automation_key("export.destination.mediaFile"));
 
-    let values: Vec<Value> = app.session.execute("export.queue.list", json!({})).ok().and_then(|v| v["items"].as_array().cloned()).unwrap_or_default();
+    let snapshot = app.session.execute("export.queue.list", json!({})).unwrap_or_default();
+    let values = snapshot["items"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let mut warnings = 0usize;
     let now = app.now();
     let items: Vec<_> = values
         .iter()
@@ -48,6 +57,12 @@ pub(super) fn queue_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 _ => RenderStatus::cancelled(reached),
             };
             let file = std::path::Path::new(it["path"].as_str().unwrap_or("")).file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+            let file = if has_missing_media(it) {
+                warnings += 1;
+                format!("{} · {file}", tl!("Media missing"))
+            } else {
+                file
+            };
             let preset = it["preset"].as_str().filter(|s| !s.is_empty()).unwrap_or(CUSTOM);
             RenderQueueItem::new(RenderItemId::new(id), it["sequenceName"].as_str().unwrap_or(""), file, crate::i18n::t(preset), status)
         })
@@ -55,6 +70,13 @@ pub(super) fn queue_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let n = items.len();
     let label = tlf!("Queue ({n})", n);
     Text::new(label.clone()).role(TypeRole::BodyStrong).show(ui);
+    if warnings > 0 {
+        Notice::new(Tone::Warn, format!("{} · {warnings}", tl!("Media missing")))
+            .layout(NoticeLayout::Inline)
+            .announce(Politeness::Polite)
+            .automation_key("export.queue.offline")
+            .show(ui);
+    }
     let events = RenderQueueList::new(label, &items, Bind::bound(&mut app.ui.export.queue_selection))
         .running(app.session.export_queue.running)
         .automation_key("export.queue")
@@ -81,5 +103,21 @@ pub(super) fn queue_column(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         {
             app.ui.status = e.to_string();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_notice_tracks_the_finished_output_and_clears_on_retry() {
+        let mut item = json!({"status": "done", "offlineMedia": [{"reason": "missing"}]});
+        assert!(has_missing_media(&item));
+        item["status"] = json!("ready");
+        assert!(!has_missing_media(&item));
+        item["status"] = json!("done");
+        item["offlineMedia"] = json!([]);
+        assert!(!has_missing_media(&item));
     }
 }

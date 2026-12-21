@@ -37,6 +37,10 @@ track does not take the place of an enabled track below it. With no enabled trac
 no sidecar is written and any old sidecar stays on disk. Continuous MCC output
 still carries empty packets when the specification requires them.
 
+The export queue marks completed outputs that contain offline media with a warning
+beside the file name. A notice above the list counts affected outputs. Review these
+files before delivery, relink missing media and export again.
+
 ## Threads
 
 `export` renders on the rayon pool it is called in, so the determinism tests can run it on pools
