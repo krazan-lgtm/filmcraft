@@ -281,6 +281,7 @@ To connect an agent, install the CLI with `cargo install --path apps/filmcraft-c
 |---|---|
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/contributing.md](docs/contributing.md) | Setup, quality gates, commit conventions, how to add commands, effects, codecs, panels and assets |
 | [AGENTS.md](AGENTS.md) | The rules every contributor must follow: assets, clean room, licences |
+| [AI navigation map](docs/ai-map.md) · [Dependency graph](docs/ai-graph.json) | Find screens, commands, implementations, tests and direct callers by task |
 | [docs/architecture.md](docs/architecture.md) | Layers, data model, time base, command system, render and export pipeline |
 | [docs/testing.md](docs/testing.md) | Unit, property and ffmpeg-oracle tests, accuracy criteria, benchmarks |
 | [docs/agents.md](docs/agents.md) | Driving FilmCraft over MCP and the control channel; how agents develop it |

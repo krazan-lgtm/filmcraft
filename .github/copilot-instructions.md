@@ -2,6 +2,8 @@
 
 The root `AGENTS.md` is authoritative and must be read before any task. These instructions supplement it; they do not override it.
 
+Use `docs/ai-map.md` to locate the code and tests for the task. Check affected packages in `docs/ai-graph.json`.
+
 For repository-specific workflow, read `docs/ai-agent-guide.md`. Use the task-specific skill under `.agents/skills/`:
 - `filmcraft-engineering`: implementation and code review workflow.
 - `filmcraft-planning`: scope, architecture boundaries, risks, and task decomposition.

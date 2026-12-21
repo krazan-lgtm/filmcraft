@@ -2,6 +2,8 @@
 
 This guide supplements the repository's `AGENTS.md`; it never overrides it. Read `AGENTS.md`, `docs/agents.md`, `docs/architecture.md`, and the relevant crate README before changing code.
 
+Use the [task map](ai-map.md) to connect a symptom to the UI, command, implementation and tests. Look up the package in the [dependency graph](ai-graph.json) to check direct dependencies and consumers. Verify the current implementation before editing.
+
 ## Safe starting sequence
 
 1. Confirm the current branch and working tree. Never work directly on `main` for a feature or fix.
@@ -15,7 +17,7 @@ This guide supplements the repository's `AGENTS.md`; it never overrides it. Read
 
 ## Architecture guardrails
 
-- Preserve the L0–L5 dependency direction documented in `docs/architecture.md`.
+- Preserve the L0–L6 dependency direction documented in `docs/architecture.md`.
 - Keep UI concerns in the UI layer. Engine state changes must flow through registered commands.
 - Preserve headless and automation parity: a feature available in a panel should be available through the appropriate command/automation surface.
 - Keep time calculations in `filmcraft-time` and use `filmcraft_time::Tick`; do not introduce floating-point timeline arithmetic.

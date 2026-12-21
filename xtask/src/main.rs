@@ -1,7 +1,8 @@
-//! Workspace automation: `cargo xtask <layers|wasm|ci>`.
+//! Workspace automation: `cargo xtask <layers|ai-graph|wasm|ci>`.
 //!
 //! - `layers`: enforces the dependency layering of `docs/architecture.md` §1 (downward-only edges,
 //!   listed same-layer edges, L0 codec crates depend on `bitstream` only, no UI/OS crates below L5).
+//! - `ai-graph [--check]` updates the repository graph or checks it and local map links.
 //! - `wasm`: `cargo check --target wasm32-unknown-unknown` for every crate in L0–L4, the egui UI
 //!   and the web app.
 //! - `web [--dev] [--serve PORT]`: build the web app (`apps/filmcraft-web`) into
@@ -21,6 +22,7 @@
 //! - `ci`: fmt check, clippy -D warnings, tests (`cargo nextest run` when installed) and doctests,
 //!   the i18n report, layers, assets, wasm.
 
+mod ai_graph;
 mod ico;
 mod parity;
 mod version;
@@ -584,6 +586,7 @@ fn main() -> ExitCode {
     let task = std::env::args().nth(1).unwrap_or_default();
     let r = match task.as_str() {
         "layers" => layers(),
+        "ai-graph" => ai_graph::run(&root(), &std::env::args().skip(2).collect::<Vec<_>>()),
         "wasm" => wasm(),
         "assets" => assets(),
         "fixtures" => fixtures(&std::env::args().skip(2).collect::<Vec<_>>()),
@@ -608,7 +611,7 @@ fn main() -> ExitCode {
             ico::run(&rest.iter().map(String::as_str).collect::<Vec<_>>())
         }
         _ => Err(
-            "usage: cargo xtask <layers|assets|wasm|web [--dev] [--serve PORT]|fixtures [crate…]|parity [--area menus|effects|transitions] [--reference FILE] [--out FILE] [--min PERCENT]|ico OUT IN…|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]>"
+            "usage: cargo xtask <layers|ai-graph [--check]|assets|wasm|web [--dev] [--serve PORT]|fixtures [crate…]|parity [--area menus|effects|transitions] [--reference FILE] [--out FILE] [--min PERCENT]|ico OUT IN…|version [set X.Y.Z]|ci|bench [args]|bench-playback [args]>"
                 .into(),
         ),
     };

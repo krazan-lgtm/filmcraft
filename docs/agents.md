@@ -478,7 +478,7 @@ media, sidecar and `ATTRIBUTION.md` entry.
 2. [contributing.md](contributing.md): setup, checks and commits.
 3. [ROADMAP.md](../ROADMAP.md) for the summary, then [gaps.md](gaps.md) (the ranked shortfalls) first,
    [target-app-parity.md](target-app-parity.md) and [roadmap.md](roadmap.md) (milestones, current focus).
-4. [architecture.md](architecture.md), then the README and tests of the crate you'll touch.
+4. Use the [task map](ai-map.md) and [dependency graph](ai-graph.json) to locate the relevant area in [architecture.md](architecture.md), then read the crate README and tests.
 5. [contributing.md](contributing.md) (how to add things, gates) and [testing.md](testing.md).
 
 Maintainers also keep a local planning folder, `plan/`. It is gitignored and not in the repository,

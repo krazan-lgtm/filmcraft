@@ -1,0 +1,555 @@
+{
+  "edge_count": 133,
+  "map": "docs/ai-map.md",
+  "package_count": 33,
+  "packages": {
+    "filmcraft": {
+      "depends_on": [
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-format",
+        "filmcraft-gpu",
+        "filmcraft-platform",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-time",
+        "filmcraft-ui-egui"
+      ],
+      "entry": "apps/filmcraft/src/main.rs",
+      "layer": 6,
+      "manifest": "apps/filmcraft/Cargo.toml",
+      "used_by": []
+    },
+    "filmcraft-audio-dsp": {
+      "depends_on": [],
+      "entry": "crates/audio-dsp/src/lib.rs",
+      "layer": 1,
+      "manifest": "crates/audio-dsp/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-render",
+        "filmcraft-tts",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-automation": {
+      "depends_on": [
+        "filmcraft-engine",
+        "filmcraft-time"
+      ],
+      "entry": "crates/automation/src/lib.rs",
+      "layer": 5,
+      "manifest": "crates/automation/Cargo.toml",
+      "used_by": [
+        "filmcraft-cli"
+      ]
+    },
+    "filmcraft-bitstream": {
+      "depends_on": [],
+      "entry": "crates/bitstream/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/bitstream/Cargo.toml",
+      "used_by": [
+        "filmcraft-codecs",
+        "filmcraft-platform"
+      ]
+    },
+    "filmcraft-captions": {
+      "depends_on": [
+        "filmcraft-color",
+        "filmcraft-project",
+        "filmcraft-text",
+        "filmcraft-time"
+      ],
+      "entry": "crates/captions/src/lib.rs",
+      "layer": 2,
+      "manifest": "crates/captions/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine",
+        "filmcraft-render",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-cfb": {
+      "depends_on": [],
+      "entry": "crates/cfb/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/cfb/Cargo.toml",
+      "used_by": [
+        "filmcraft-interchange"
+      ]
+    },
+    "filmcraft-cli": {
+      "depends_on": [
+        "filmcraft-automation",
+        "filmcraft-codecs",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-gpu",
+        "filmcraft-media",
+        "filmcraft-platform",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-time"
+      ],
+      "entry": "apps/filmcraft-cli/src/main.rs",
+      "layer": 6,
+      "manifest": "apps/filmcraft-cli/Cargo.toml",
+      "used_by": []
+    },
+    "filmcraft-codecs": {
+      "depends_on": [
+        "filmcraft-bitstream",
+        "filmcraft-color",
+        "filmcraft-frame",
+        "filmcraft-isobmff",
+        "filmcraft-matroska",
+        "filmcraft-media",
+        "filmcraft-time"
+      ],
+      "entry": "crates/codecs/src/lib.rs",
+      "layer": 2,
+      "manifest": "crates/codecs/Cargo.toml",
+      "used_by": [
+        "filmcraft-cli",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-platform",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-color": {
+      "depends_on": [],
+      "entry": "crates/color/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/color/Cargo.toml",
+      "used_by": [
+        "filmcraft-captions",
+        "filmcraft-codecs",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-frame",
+        "filmcraft-gpu",
+        "filmcraft-interchange",
+        "filmcraft-media",
+        "filmcraft-platform",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-scopes",
+        "filmcraft-text",
+        "filmcraft-ui-egui",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-dng": {
+      "depends_on": [],
+      "entry": "crates/dng/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/dng/Cargo.toml",
+      "used_by": [
+        "filmcraft-media"
+      ]
+    },
+    "filmcraft-edit": {
+      "depends_on": [
+        "filmcraft-project",
+        "filmcraft-time"
+      ],
+      "entry": "crates/edit/src/lib.rs",
+      "layer": 2,
+      "manifest": "crates/edit/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-engine": {
+      "depends_on": [
+        "filmcraft-audio-dsp",
+        "filmcraft-captions",
+        "filmcraft-codecs",
+        "filmcraft-color",
+        "filmcraft-edit",
+        "filmcraft-export",
+        "filmcraft-format",
+        "filmcraft-frame",
+        "filmcraft-geom",
+        "filmcraft-interchange",
+        "filmcraft-media",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-scopes",
+        "filmcraft-text",
+        "filmcraft-time",
+        "filmcraft-tts"
+      ],
+      "entry": "crates/engine/src/lib.rs",
+      "layer": 4,
+      "manifest": "crates/engine/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-automation",
+        "filmcraft-cli",
+        "filmcraft-ui-egui",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-export": {
+      "depends_on": [
+        "filmcraft-audio-dsp",
+        "filmcraft-codecs",
+        "filmcraft-color",
+        "filmcraft-frame",
+        "filmcraft-geom",
+        "filmcraft-isobmff",
+        "filmcraft-media",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-text",
+        "filmcraft-time"
+      ],
+      "entry": "crates/export/src/lib.rs",
+      "layer": 3,
+      "manifest": "crates/export/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-cli",
+        "filmcraft-engine",
+        "filmcraft-platform",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-format": {
+      "depends_on": [
+        "filmcraft-media",
+        "filmcraft-project"
+      ],
+      "entry": "crates/format/src/lib.rs",
+      "layer": 3,
+      "manifest": "crates/format/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-engine",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-frame": {
+      "depends_on": [
+        "filmcraft-color",
+        "filmcraft-time"
+      ],
+      "entry": "crates/frame/src/lib.rs",
+      "layer": 1,
+      "manifest": "crates/frame/Cargo.toml",
+      "used_by": [
+        "filmcraft-codecs",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-gpu",
+        "filmcraft-media",
+        "filmcraft-platform",
+        "filmcraft-render",
+        "filmcraft-ui-egui",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-geom": {
+      "depends_on": [],
+      "entry": "crates/geom/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/geom/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-gpu",
+        "filmcraft-interchange",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-golden": {
+      "depends_on": [],
+      "entry": "crates/golden/src/lib.rs",
+      "layer": 3,
+      "manifest": "crates/golden/Cargo.toml",
+      "used_by": []
+    },
+    "filmcraft-gpu": {
+      "depends_on": [
+        "filmcraft-color",
+        "filmcraft-frame",
+        "filmcraft-geom",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-time"
+      ],
+      "entry": "crates/gpu/src/lib.rs",
+      "layer": 3,
+      "manifest": "crates/gpu/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-cli",
+        "filmcraft-platform",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-interchange": {
+      "depends_on": [
+        "filmcraft-cfb",
+        "filmcraft-color",
+        "filmcraft-geom",
+        "filmcraft-media",
+        "filmcraft-project",
+        "filmcraft-time"
+      ],
+      "entry": "crates/interchange/src/lib.rs",
+      "layer": 2,
+      "manifest": "crates/interchange/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine"
+      ]
+    },
+    "filmcraft-isobmff": {
+      "depends_on": [],
+      "entry": "crates/isobmff/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/isobmff/Cargo.toml",
+      "used_by": [
+        "filmcraft-codecs",
+        "filmcraft-export",
+        "filmcraft-platform",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-matroska": {
+      "depends_on": [],
+      "entry": "crates/matroska/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/matroska/Cargo.toml",
+      "used_by": [
+        "filmcraft-codecs"
+      ]
+    },
+    "filmcraft-media": {
+      "depends_on": [
+        "filmcraft-color",
+        "filmcraft-dng",
+        "filmcraft-frame",
+        "filmcraft-time"
+      ],
+      "entry": "crates/media/src/lib.rs",
+      "layer": 1,
+      "manifest": "crates/media/Cargo.toml",
+      "used_by": [
+        "filmcraft-cli",
+        "filmcraft-codecs",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-format",
+        "filmcraft-interchange",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-ui-egui",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-platform": {
+      "depends_on": [
+        "filmcraft-bitstream",
+        "filmcraft-codecs",
+        "filmcraft-color",
+        "filmcraft-export",
+        "filmcraft-frame",
+        "filmcraft-gpu",
+        "filmcraft-isobmff",
+        "filmcraft-time"
+      ],
+      "entry": "crates/platform/src/lib.rs",
+      "layer": 5,
+      "manifest": "crates/platform/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-cli"
+      ]
+    },
+    "filmcraft-project": {
+      "depends_on": [
+        "filmcraft-color",
+        "filmcraft-geom",
+        "filmcraft-media",
+        "filmcraft-time"
+      ],
+      "entry": "crates/project/src/lib.rs",
+      "layer": 1,
+      "manifest": "crates/project/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-captions",
+        "filmcraft-cli",
+        "filmcraft-edit",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-format",
+        "filmcraft-gpu",
+        "filmcraft-interchange",
+        "filmcraft-render",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-render": {
+      "depends_on": [
+        "filmcraft-audio-dsp",
+        "filmcraft-captions",
+        "filmcraft-color",
+        "filmcraft-frame",
+        "filmcraft-geom",
+        "filmcraft-media",
+        "filmcraft-project",
+        "filmcraft-text",
+        "filmcraft-time"
+      ],
+      "entry": "crates/render/src/lib.rs",
+      "layer": 3,
+      "manifest": "crates/render/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-cli",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-gpu",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-scopes": {
+      "depends_on": [
+        "filmcraft-color"
+      ],
+      "entry": "crates/scopes/src/lib.rs",
+      "layer": 3,
+      "manifest": "crates/scopes/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-testkit": {
+      "depends_on": [],
+      "entry": "crates/testkit/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/testkit/Cargo.toml",
+      "used_by": []
+    },
+    "filmcraft-text": {
+      "depends_on": [
+        "filmcraft-color"
+      ],
+      "entry": "crates/text/src/lib.rs",
+      "layer": 1,
+      "manifest": "crates/text/Cargo.toml",
+      "used_by": [
+        "filmcraft-captions",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-render",
+        "filmcraft-ui-egui",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-time": {
+      "depends_on": [],
+      "entry": "crates/time/src/lib.rs",
+      "layer": 0,
+      "manifest": "crates/time/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-automation",
+        "filmcraft-captions",
+        "filmcraft-cli",
+        "filmcraft-codecs",
+        "filmcraft-edit",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-frame",
+        "filmcraft-gpu",
+        "filmcraft-interchange",
+        "filmcraft-media",
+        "filmcraft-platform",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-ui-egui",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-tts": {
+      "depends_on": [
+        "filmcraft-audio-dsp",
+        "filmcraft-tts-text"
+      ],
+      "entry": "crates/tts/src/lib.rs",
+      "layer": 2,
+      "manifest": "crates/tts/Cargo.toml",
+      "used_by": [
+        "filmcraft-engine",
+        "filmcraft-ui-egui"
+      ]
+    },
+    "filmcraft-tts-text": {
+      "depends_on": [],
+      "entry": "crates/tts-text/src/lib.rs",
+      "layer": 2,
+      "manifest": "crates/tts-text/Cargo.toml",
+      "used_by": [
+        "filmcraft-tts"
+      ]
+    },
+    "filmcraft-ui-egui": {
+      "depends_on": [
+        "filmcraft-audio-dsp",
+        "filmcraft-captions",
+        "filmcraft-color",
+        "filmcraft-edit",
+        "filmcraft-engine",
+        "filmcraft-export",
+        "filmcraft-frame",
+        "filmcraft-geom",
+        "filmcraft-gpu",
+        "filmcraft-media",
+        "filmcraft-project",
+        "filmcraft-render",
+        "filmcraft-scopes",
+        "filmcraft-text",
+        "filmcraft-time",
+        "filmcraft-tts"
+      ],
+      "entry": "crates/ui-egui/src/lib.rs",
+      "layer": 5,
+      "manifest": "crates/ui-egui/Cargo.toml",
+      "used_by": [
+        "filmcraft",
+        "filmcraft-web"
+      ]
+    },
+    "filmcraft-web": {
+      "depends_on": [
+        "filmcraft-codecs",
+        "filmcraft-color",
+        "filmcraft-engine",
+        "filmcraft-format",
+        "filmcraft-frame",
+        "filmcraft-isobmff",
+        "filmcraft-media",
+        "filmcraft-text",
+        "filmcraft-time",
+        "filmcraft-ui-egui"
+      ],
+      "entry": "apps/filmcraft-web/src/lib.rs",
+      "layer": 6,
+      "manifest": "apps/filmcraft-web/Cargo.toml",
+      "used_by": []
+    }
+  },
+  "schema_version": 1,
+  "scope": "Direct internal normal and build dependencies across all targets and optional features. Excludes dev dependencies and xtask."
+}
