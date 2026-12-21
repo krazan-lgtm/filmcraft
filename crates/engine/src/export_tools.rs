@@ -553,7 +553,7 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
     let q = project.sequence(seq).ok_or(EngineError::NoSequence)?;
     // A packet on every frame is asked for a continuous stream, so the MCC is written with or
     // without a caption track (empty packets only, then); a sparse sidecar needs captions.
-    let track = q.caption_tracks.first();
+    let track = q.caption_tracks.iter().find(|track| track.enabled);
     if track.is_none() && !settings.caption_sidecar_every_frame {
         return Ok(None);
     }

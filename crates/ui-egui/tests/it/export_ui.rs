@@ -180,6 +180,10 @@ fn caption_notices_follow_the_text_that_export_keeps() {
     d.exec("captions.setTrack", json!({"track": second, "enabled": false}));
     d.frames(3);
     assert!(!d.has(warning), "the only visible text is in the sidecar");
+    d.exec("captions.setTrack", json!({"track": first, "enabled": false}));
+    d.exec("captions.setTrack", json!({"track": second, "enabled": true}));
+    d.frames(3);
+    assert!(!d.has(warning), "a hidden top track does not consume the sidecar slot");
 }
 
 #[test]

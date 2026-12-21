@@ -32,6 +32,11 @@ still leave a mismatched pair. Image sequences, MXF OP-Atom sets, caller-reserve
 outputs and in-memory sinks retain their own publication rules. With `wait: true`,
 `export.quick` and `file.exportMedia` report failures to the caller.
 
+A caption sidecar follows the first enabled caption track, from the top. A disabled
+track does not take the place of an enabled track below it. With no enabled track,
+no sidecar is written and any old sidecar stays on disk. Continuous MCC output
+still carries empty packets when the specification requires them.
+
 ## Threads
 
 `export` renders on the rayon pool it is called in, so the determinism tests can run it on pools

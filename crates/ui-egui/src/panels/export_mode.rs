@@ -48,7 +48,7 @@ pub struct ExportUi {
     /// The preset the settings came from ("Custom" once edited).
     pub preset: String,
     pub settings: ExportSettings,
-    /// File name without extension, and the folder.
+    /// File name with or without the selected extension, and the folder.
     pub file_name: String,
     pub location: String,
     /// Whether the displayed folder still follows the default.
@@ -168,7 +168,12 @@ pub fn apply_preset(app: &mut FilmcraftApp, name: &str) -> bool {
 fn output_file_name(ex: &ExportUi) -> String {
     // The user picks the folder in Location; the name must stay one component.
     let name = filmcraft_engine::export_tools::file_safe(&ex.file_name);
-    format!("{name}.{}", ex.settings.extension())
+    let ext = ex.settings.extension();
+    if std::path::Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
+        name
+    } else {
+        format!("{name}.{ext}")
+    }
 }
 
 /// Full output path of the current settings.
@@ -291,6 +296,18 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
 #[cfg(test)]
 mod mkv_ui_tests {
     use super::*;
+
+    #[test]
+    fn a_typed_extension_is_not_added_twice() {
+        let mut ex = ExportUi::default();
+        let ext = ex.settings.extension();
+        for name in [format!("Final.{ext}"), format!("Final.{}", ext.to_ascii_uppercase())] {
+            ex.file_name = name.clone();
+            assert_eq!(output_file_name(&ex), name);
+        }
+        ex.file_name = "Final.v2".into();
+        assert_eq!(output_file_name(&ex), format!("Final.v2.{ext}"));
+    }
 
     /// Picking Matroska for each video format it supports names the output `.mkv`.
     #[test]

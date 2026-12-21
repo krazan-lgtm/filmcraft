@@ -253,7 +253,7 @@ pub(super) fn preview_column(app: &mut FilmcraftApp, ui: &mut egui::Ui, seq_id: 
 }
 
 /// Would this video export lose visible caption text? Burn-in keeps every enabled track; a sidecar
-/// keeps only the first track, so text on any other enabled track is still lost.
+/// keeps only the first enabled track, so text on later enabled tracks is still lost.
 fn omits_captions(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate: filmcraft_time::FrameRate) -> bool {
     if !ex.settings.has_video() || ex.settings.burn_captions {
         return false;
@@ -267,7 +267,7 @@ fn burns_captions(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate
     ex.settings.has_video() && ex.settings.burn_captions && has_caption_text(ex, seq, rate, 0)
 }
 
-/// Do enabled caption tracks, after the first `skipped` tracks, have text on an actual frame in the export range?
+/// Do enabled caption tracks, after the first `skipped` enabled tracks, have text on an actual frame in the export range?
 fn has_caption_text(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, rate: filmcraft_time::FrameRate, skipped: usize) -> bool {
     if seq.caption_tracks.len() <= skipped {
         return false;
@@ -286,7 +286,7 @@ fn has_caption_text(ex: &ExportUi, seq: &filmcraft_engine::project::Sequence, ra
     let (first, end) = filmcraft_engine::export::frame_span(rate, range);
     let first_time = rate.tick_of(first);
     let last_time = rate.tick_of(end - 1);
-    seq.caption_tracks.iter().skip(skipped).filter(|track| track.enabled).any(|track| {
+    seq.caption_tracks.iter().filter(|track| track.enabled).skip(skipped).any(|track| {
         let first_cue = track.captions.partition_point(|cue| cue.end() <= first_time);
         track.captions[first_cue..].iter().take_while(|cue| cue.start <= last_time).any(|cue| {
             let frame = rate.frame_at(cue.start);

@@ -1756,6 +1756,26 @@ fn a_waited_export_publishes_a_pair_and_reports_only_the_final_names() {
 }
 
 #[test]
+fn caption_sidecar_follows_the_first_enabled_track() {
+    let dir = Scratch::new("visible-sidecar");
+    let mut s = demo();
+    let active = s.execute("captions.newTrack", json!({"format": "Subtitle"})).unwrap()["track"].clone();
+    let hidden = s.execute("captions.newTrack", json!({"format": "Subtitle"})).unwrap()["track"].clone();
+    for (id, text) in [(&active, "Visible"), (&hidden, "Hidden")] {
+        s.execute("captions.add", json!({"track": id, "seconds": 0, "durationSeconds": 1.0, "text": text})).unwrap();
+    }
+    s.execute("captions.setTrack", json!({"track": hidden, "enabled": false})).unwrap();
+    let args = json!({"path": dir.path("cut.wav"), "format": "wav", "captionSidecar": "srt", "startSeconds": 0, "endSeconds": 0.5, "wait": true});
+    s.execute("file.exportMedia", args.clone()).unwrap();
+    let body = std::fs::read_to_string(dir.path("cut.srt")).unwrap();
+    assert!(body.contains("Visible") && !body.contains("Hidden"), "{body}");
+    s.execute("captions.setTrack", json!({"track": active, "enabled": false})).unwrap();
+    let result = s.execute("file.exportMedia", args).unwrap();
+    assert!(result.get("captionSidecar").is_none());
+    assert_eq!(std::fs::read_to_string(dir.path("cut.srt")).unwrap(), body);
+}
+
+#[test]
 fn ranges_resolve_and_sidecar_captions_are_written() {
     let mut s = demo();
     let dir = Scratch::new("ranges");

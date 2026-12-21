@@ -256,7 +256,8 @@ impl OutputFiles {
 pub(super) fn caption_sidecar(project: &Project, sequence: ItemId, settings: &ExportSettings) -> Option<String> {
     let kind = settings.caption_sidecar.as_deref()?;
     let format = filmcraft_captions::Format::from_name(kind)?;
-    project.sequence(sequence).is_some_and(|sequence| !sequence.caption_tracks.is_empty()).then(|| sidecar_path(&settings.path, kind, format))
+    let q = project.sequence(sequence)?;
+    (settings.caption_sidecar_every_frame || q.caption_tracks.iter().any(|track| track.enabled)).then(|| sidecar_path(&settings.path, kind, format))
 }
 
 /// Numbered stills form a contiguous range with a fixed-width number inside each filename.
