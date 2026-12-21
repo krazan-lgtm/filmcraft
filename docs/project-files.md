@@ -529,6 +529,15 @@ choices. `prefs.schema {category?}` lists every category with its fields (label,
 range, unit, current value, and `wired`: whether FilmCraft acts on it yet). `app.settings.<category>`
 opens the dialog on a page.
 
+In **Preferences ▸ Appearance**, choose **Size ▸ Compact** for smaller toolbar icons, tighter
+panel tabs and more visible rows, or **Comfortable** for roomier controls. **UI Font Size**
+changes the text independently of the icons. Try **Small** (the default) or **Tiny** to fit
+more text in narrow panels. **UI Scale** still scales the entire interface.
+
+**OK** saves Size and UI Font Size in the shared suite appearance, so other apps using the same
+store can follow them. **Cancel** discards pending choices. **Reset Section** followed by **OK**
+restores Compact and Small along with the other appearance defaults.
+
 | Category | Takes effect |
 |---|---|
 | General | At Startup (Show Home = demo project, Open Most Recent, empty project; recent projects are remembered on open/save), Show Tool Tips, Default Output Folder `defaultOutputFolder` (the default destination for Export mode, Quick Export and Export Frame while their folder is left at its default; an explicit path or folder wins; empty = beside the saved project or the platform default; `~/` is expanded, a relative value is ignored) |

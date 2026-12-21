@@ -362,6 +362,40 @@ fn reset_by_control_input_is_not_saved_by_the_persons_ok() {
     assert!(!draft["message"].as_str().unwrap_or_default().is_empty(), "and says why: {draft}");
 }
 
+/// Size and UI Font Size share the appearance draft. Cancel discards it, OK applies both choices,
+/// and Reset Section returns to the original editor density and text step.
+#[test]
+fn appearance_size_and_font_size_follow_the_settings_draft() {
+    use craft::theme::{Size, TextSize};
+    let mut d = Driver::demo();
+    d.wait_until("the initial appearance", |d| d.harness.state().session.prefs.appearance.last_suite.is_object());
+    let shown = |d: &Driver| {
+        let system = craft::ui::runtime::env::system_appearance(&d.harness.ctx);
+        let env = filmcraft_ui_egui::appearance::app_root_env(d.harness.state(), &system);
+        (env.density, env.text_size)
+    };
+    let initial = shown(&d);
+    let pick = |d: &mut Driver| {
+        d.menu("app.settings.appearance");
+        for (label, choice) in [("Size", "Comfortable"), ("UI Font Size", "Medium")] {
+            d.harness.get_by_label(label).click();
+            d.frames(3);
+            d.harness.get_by_label(choice).click();
+            d.frames(3);
+        }
+    };
+    pick(&mut d);
+    d.click("settings.cancel");
+    assert_eq!(shown(&d), initial);
+    pick(&mut d);
+    d.click("settings.ok");
+    d.wait_until("both sizing choices applied", |d| shown(d) == (Size::Comfortable, TextSize::Medium));
+    d.menu("app.settings.appearance");
+    d.click("settings.reset");
+    d.click("settings.ok");
+    d.wait_until("the editor's default sizing restored", |d| shown(d) == initial);
+}
+
 /// Reset Section on Appearance keeps the saved copy of the suite's selection (`appearance.lastSuite`, which the
 /// preferences refuse to replace), so OK saves and closes, and it drops a mode picked before it: OK shows the default
 /// appearance, not the discarded pick.

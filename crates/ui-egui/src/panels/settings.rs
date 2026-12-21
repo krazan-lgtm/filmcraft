@@ -109,7 +109,7 @@ fn help_url() -> String {
     format!("{}/blob/main/docs/project-files.md#settings", crate::links::GITHUB)
 }
 
-/// Keys the Appearance page draws itself (the suite's mode, themes, favourites and contrast).
+/// Preferences the Appearance page draws itself. Size and UI Font Size live in the suite selection.
 const APPEARANCE_KEYS: &[&str] = &[
     "appearance.appearanceMode",
     "appearance.lightTheme",
@@ -598,7 +598,7 @@ impl<'a> SettingsModel<'a> {
         let view = self.app.theme.view();
         let saved: Vec<String> = serde_json::from_value(get(&self.draft.values, "appearance.favoriteThemes").clone()).unwrap_or_default();
         let favorites: Vec<ThemeId> = saved.iter().map(|name| appearance::theme_for(name).0).collect();
-        let output = AppearancePage::new(&view, Bind::bound(&mut self.draft.selection)).favorites(&favorites).size(false).text_size(false).show(ui);
+        let output = AppearancePage::new(&view, Bind::bound(&mut self.draft.selection)).favorites(&favorites).show(ui);
         let mut changed = output.changed;
         if let Some(id) = output.favorite_toggled {
             let mut saved = saved;

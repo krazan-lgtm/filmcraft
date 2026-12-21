@@ -542,10 +542,12 @@ pub fn app_root_env(app: &FilmcraftApp, system: &SystemState) -> RootEnv {
     root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color)
 }
 
-/// The suite selection of the default appearance prefs, motion following the system: what Settings ▸ Appearance's
-/// Reset Section puts back.
+/// Reset Section also resets the two sizing choices. Seeding a new store leaves those choices to the app defaults.
 pub(crate) fn default_selection() -> SelectionChange {
-    seed_change(&AppearancePrefs::default()).then(SelectionChange::motion(MotionChoice::System))
+    seed_change(&AppearancePrefs::default())
+        .then(SelectionChange::motion(MotionChoice::System))
+        .then(SelectionChange::size(Size::Compact))
+        .then(SelectionChange::text_size(craft::theme::TextSize::default()))
 }
 
 /// Writes the app's saved copy of the suite selection (`appearance.lastSuite`) when the store
@@ -847,6 +849,33 @@ mod tests {
     fn sizes_json_parses() {
         let sizes = AppSizes::parse(include_bytes!("sizes.json")).map_err(|e| e.0.iter().map(ToString::to_string).collect::<Vec<_>>());
         assert!(sizes.as_ref().is_ok_and(|s| !s.is_empty()), "{sizes:?}");
+    }
+
+    /// A smaller tool glyph should leave more space inside the same button. Enlarging text should
+    /// still reach the mode tabs without enlarging the tools or changing the density.
+    #[test]
+    fn compact_tools_keep_their_buttons_when_type_and_icons_change() {
+        use craft::theme::{TextSize, builtins, resolve, resolve_sized};
+        let ctx = egui::Context::default();
+        let system = craft::ui::runtime::env::system_appearance(&ctx);
+        let mut selection = chosen(STUDIO, Mode::Dark);
+        let env = root_env(&selection, &system, DEFAULT_HIGHLIGHT);
+        let themes = builtins();
+        let theme = themes.iter().find(|t| &t.id == env.theme_id()).unwrap();
+        let base = resolve(theme, env.appearance(&ctx), None).tokens;
+        let compact = resolve_sized(theme, env.appearance(&ctx), None, &env.sizes).tokens;
+        assert!(compact.typography.body_large.size < base.typography.body_large.size);
+        assert!(compact.size.icon.md < base.size.icon.md && compact.size.icon.lg < base.size.icon.lg);
+        assert_eq!(compact.size.rail.button, base.size.rail.button);
+        assert_eq!(compact.size.control.md, base.size.control.md);
+        assert!(compact.size.row.item >= compact.size.control.md);
+
+        selection.suite.text_size = Some(TextSize::Large);
+        let env = root_env(&selection, &system, DEFAULT_HIGHLIGHT);
+        let enlarged = resolve_sized(theme, env.appearance(&ctx), None, &env.sizes).tokens;
+        assert!(enlarged.typography.body_large.size > compact.typography.body_large.size);
+        assert_eq!(enlarged.size.icon, compact.size.icon);
+        assert_eq!(enlarged.size.panel_header, compact.size.panel_header);
     }
 
     /// The tokens of `theme` in `mode` with FilmCraft's pins, resolved as the window resolves them.
