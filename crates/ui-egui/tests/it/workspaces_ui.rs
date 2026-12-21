@@ -71,6 +71,56 @@ fn saved_file(data: &Path) -> Value {
 }
 
 #[test]
+fn timeline_workspace_gives_the_sequence_more_width_and_keeps_the_monitors_accessible() {
+    use filmcraft_ui_egui::dock::LayoutExt as _;
+    let data = data_dir("timeline-workspace");
+    let mut d = Driver::launch(&data);
+    let editing_width = d.expect_rect("timeline.tracks")[2];
+    d.menu("window.workspace.timeline", json!({}));
+    d.frames(4);
+    assert_eq!(d.workspace(), "Timeline");
+    let dock = &d.app().ui.dock;
+    for panel in [PanelKind::Project, PanelKind::Program, PanelKind::Properties, PanelKind::Timeline] {
+        assert!(dock.is_visible(panel), "{panel:?} should open in front");
+    }
+    assert!(dock.contains(&PanelKind::Source) && !dock.is_visible(PanelKind::Source));
+    let [_, top, width, _] = d.expect_rect("timeline.tracks");
+    assert!(width > editing_width);
+    assert!(top > d.expect_rect("panel.Program")[1]);
+    d.snapshot("timeline");
+    d.menu("window.workspace.editing", json!({}));
+    assert_eq!(d.workspace(), "Editing");
+}
+
+#[test]
+fn a_custom_timeline_workspace_keeps_its_layout_after_the_builtin_is_added() {
+    let data = data_dir("custom-timeline");
+    let mut d = Driver::launch(&data);
+    d.menu("window.panel.Script", json!({}));
+    d.app().remember_layout();
+    drop(d);
+    let mut prefs = saved_file(&data);
+    prefs.as_object_mut().unwrap().remove("timelineBuiltin");
+    prefs["current"] = json!("Timeline");
+    prefs["last"]["name"] = json!("Timeline");
+    prefs["saved"] = json!([prefs["last"]]);
+    std::fs::write(data.join("workspaces.json"), serde_json::to_vec(&prefs).unwrap()).unwrap();
+
+    let mut d = Driver::launch(&data);
+    assert_eq!(d.workspace(), "Timeline (custom)");
+    assert!(d.shows(PanelKind::Script));
+    d.menu("window.workspace.timeline", json!({}));
+    assert_eq!(d.workspace(), "Timeline");
+    assert!(!d.shows(PanelKind::Script));
+    d.menu("window.workspace.saveChanges", json!({}));
+    d.app().remember_layout();
+    drop(d);
+    let mut reopened = Driver::launch(&data);
+    assert_eq!(reopened.workspace(), "Timeline");
+    assert!(reopened.workspaces_menu().iter().any(|(name, _)| name == "Timeline (custom)"));
+}
+
+#[test]
 fn the_lined_script_workspace_opens_its_layout_and_comes_back_after_a_restart() {
     let data = data_dir("lined-script");
     let mut d = Driver::launch(&data);
@@ -212,6 +262,7 @@ fn save_switch_reset_rename_delete_and_restart() {
             "Learning",
             "Lined Script",
             "Review",
+            "Timeline",
             "Vertical",
             "Reset to Saved Layout",
             "Save Changes to this Workspace",

@@ -197,6 +197,19 @@ panel in any of the app's windows. On Wayland
 floating windows stay inside the main window. Where egui embeds viewports (tests), floating
 windows stay inside the main window too.
 
+Window ▸ Workspaces ▸ Timeline (`window.workspace.timeline`) keeps Project and Source in
+one group, Program in the middle and Properties on the right. Tracks span the lower row
+between Tools and Audio Meters. Save any layout changes you want to keep before switching.
+A custom workspace that previously used the Timeline command keeps its layout under
+`Timeline (custom)` or the next free numbered name.
+
+In any workspace, Fit (`timeline.fit`, next to Snap) frames the sequence, sizes the rows
+for the available space and returns both track panes to the divider. A dense sequence
+can still scroll at the minimum row height. Fit leaves the playhead and the edit alone.
+Subsequent zoom and track height changes remain manual. Clip names use a separate
+shade of the label colour. Thumbnails and waveforms stay below the name on compact
+tracks, and waveform peaks adapt to light and dark labels.
+
 Named workspaces save the layout, floating windows included; workspaces saved in the earlier
 layout format still load. While every floating window is one tab group, a save also writes the
 earlier format, so earlier versions still open the workspace. Automation IDs and workspace commands remain the integration boundary.

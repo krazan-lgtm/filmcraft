@@ -3,9 +3,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use craft::host::queue::{JobQueue, Priority, QueueOptions};
 use craft::host::{Host, Wake};
+use craft::theme::{Contrast, Opacity, Rgba, TypeRole, contrast_ratio, non_text_contrast_min, over};
 use craft::timeline::ui::ClipFace;
-use craft::ui::primitives::ContentPainterCx;
-use egui::{Align2, Color32, FontId, Rect, Shape, pos2, vec2};
+use craft::ui::primitives::{ContentPainterCx, HAlign, TextRun};
+use egui::{Color32, Rect, Shape, pos2, vec2};
 
 use filmcraft_project::TrackItem;
 use filmcraft_time::Tick;
@@ -397,6 +398,14 @@ struct Waveform {
     boost_quiet: bool,
 }
 
+/// Label colours are independent of the panel theme. Tint the peaks with their clip's colour
+/// while there is enough contrast, falling back to the stronger ink on mid-tone labels.
+fn waveform_ink(fill: Rgba, contrast: Contrast) -> Rgba {
+    let ink = if contrast_ratio(Rgba::WHITE, fill) >= contrast_ratio(Rgba::BLACK, fill) { Rgba::WHITE } else { Rgba::BLACK };
+    let tinted = over(ink.faded(Opacity::SECONDARY), fill);
+    if contrast_ratio(tinted, fill) >= non_text_contrast_min(contrast) { tinted } else { ink }
+}
+
 /// Paints the waveform of `it` in the picture of `face`, inside `visible`: the lower part of the clip under the name
 /// band, rectified, one column a point. As in Premiere it shows the clip's Volume. `dynamic` is View ▸ Dynamic Audio
 /// Waveforms: a logarithmic scale (−48 dB to 0, 0 dB full) instead of the linear one. Quiet sources
@@ -408,8 +417,8 @@ pub(super) fn paint(app: &FilmcraftApp, cx: &ContentPainterCx<'_>, face: &ClipFa
     if shown.width() <= 0.0 || shown.height() <= 0.0 {
         return;
     }
-    let fill = face.fill.0;
-    let col = Color32::from_rgb(fill.r() / 2, fill.g() / 2, fill.b() / 2);
+    let sx = cx.style_cx();
+    let col = sx.color(waveform_ink(face.fill.0.into(), sx.contrast())).egui();
     let style = Waveform { body, shown, col, dynamic: app.ui.extras.dynamic_waveforms, boost_quiet: app.session.prefs.timeline.boost_quiet_waveforms };
     // A live edit can change source timing or volume without changing the project's snapshot.
     let shape = if preview {
@@ -420,11 +429,16 @@ pub(super) fn paint(app: &FilmcraftApp, cx: &ContentPainterCx<'_>, face: &ClipFa
         style.cached(&mut meshes, key, &app.session.project, peaks, || style.draw(it, peaks))
     };
     cx.data_shapes([shape]);
-    // channel label box
-    let cb = Rect::from_min_size(pos2(body.min.x + 3.0, body.max.y - 11.0), vec2(8.0, 9.0));
-    if body.width() > 30.0 {
-        cx.data_shapes([Shape::rect_filled(cb, 1.0, Color32::from_black_alpha(160))]);
-        cx.painter.text(cb.center(), Align2::CENTER_CENTER, "1", FontId::proportional(7.5), cx.ink());
+    // Leave the waveform clear when there is no room for a channel label.
+    let size = sx.tokens.typography.get(TypeRole::Caption).line_height;
+    let gap = sx.tokens.space.gap.tight;
+    if body.width() > 3.0 * size && body.height() >= size + 2.0 * gap {
+        let cb = Rect::from_min_size(pos2(body.left() + gap, body.bottom() - size - gap), vec2(size, size));
+        cx.data_shapes([Shape::rect_filled(cb, 1.0, Color32::from_black_alpha(200))]);
+        let label = sx.color(sx.tokens.color.text.on_strong);
+        cx.with_draw(|draw| {
+            let _ = draw.text(cb, &TextRun::new("1").role(TypeRole::Caption).color(label).align(HAlign::Center));
+        });
     }
 }
 
@@ -623,6 +637,20 @@ mod tests {
     use filmcraft_media::Generator;
     use filmcraft_media::generators::GeneratorSource;
     use filmcraft_time::{FrameRate, TICKS_PER_SECOND};
+
+    #[test]
+    fn peaks_stand_out_on_dark_and_light_clip_labels() {
+        let dark = Rgba::rgb(28, 73, 95);
+        let light = Rgba::rgb(193, 218, 130);
+        for contrast in [Contrast::Standard, Contrast::High] {
+            for fill in [dark, Rgba::rgb(51, 81, 22), Rgba::rgb(120, 120, 120), light] {
+                let ink = waveform_ink(fill, contrast);
+                assert!(contrast_ratio(ink, fill) >= non_text_contrast_min(contrast));
+            }
+            assert!(craft::theme::relative_luminance(waveform_ink(dark, contrast)) > craft::theme::relative_luminance(dark));
+            assert!(craft::theme::relative_luminance(waveform_ink(light, contrast)) < craft::theme::relative_luminance(light));
+        }
+    }
 
     #[test]
     fn waveform_mesh_reuses_only_matching_snapshots_peaks_and_display_settings() {

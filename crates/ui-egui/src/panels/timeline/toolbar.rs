@@ -1,11 +1,11 @@
-//! The Timeline's toolbar host slot: the Nest member before the framework's buttons, the
+//! The Timeline's toolbar host slot: Nest and Fit before the framework's buttons, the
 //! mapping of the framework buttons' responses to engine commands, and the display settings popover.
 
 use craft::behavior::IconId;
 use craft::theme::Variant;
 use craft::timeline::ui::stack::TrackSizes;
 use craft::timeline::ui::{ThumbnailMode, TimelineToolbar};
-use craft::ui::buttons::{Button, ToggleButton};
+use craft::ui::buttons::{Button, IconButton, ToggleButton};
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
 use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Divider;
@@ -13,7 +13,8 @@ use craft::ui::layout_components::Stack;
 use craft::ui::popover::Popover;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
-use egui::{Response, Ui};
+use egui::{Rect, Response, Ui};
+use filmcraft_project::Sequence;
 use serde_json::json;
 
 use crate::FilmcraftApp;
@@ -30,12 +31,52 @@ pub(crate) fn nest(ui: &mut Ui, on: bool) -> Response {
         .response
 }
 
-/// Maps what the framework's toolbar buttons reported to engine commands. The commands toggle, so no
-/// `on` parameter is sent.
-pub(crate) fn after(app: &mut FilmcraftApp, ctx: &egui::Context, toolbar: &TimelineToolbar) {
-    // The lead slot's members come back in the order `toolbar_lead` returned them: Nest first.
+/// Fit is a one-shot view adjustment so that manual zoom and resizing still stick.
+pub(crate) fn fit_button(ui: &mut Ui) -> Response {
+    let label = format!("{} · {} + {}", tl!("Fit"), tl!("Zoom"), tl!("Tracks"));
+    IconButton::new(IconId::new("maximize_2")).label(label.clone()).tooltip(label).automation_key("timeline.fit").show(ui).response
+}
+
+/// Share the space below the toolbar between tracks, allowing a control row for the
+/// time scrollbar and spacing. The Mix row occupies part of the audio side of the split.
+fn fit_tracks(seq: &Sequence, below_toolbar: f32, sizes: &TrackSizes) -> (f32, f32) {
+    let video = seq.video_tracks.len();
+    let audio = seq.audio_tracks.len();
+    let count = (video + audio).max(1) as f32;
+    let both = video > 0 && audio > 0;
+    let mix = if both { sizes.unit * 1.5 } else { 0.0 };
+    let captions = seq.caption_tracks.len() as f32 * sizes.caption;
+    let room = (below_toolbar - sizes.unit - captions - mix).max(0.0);
+    // Keep dense sequences scrollable and avoid giant rows on a single-track edit.
+    let height = (room / count).floor().clamp(sizes.least, sizes.video + sizes.unit);
+    let split = if both {
+        // Even a pane with one track needs a reachable header when the other pane has many.
+        let rows = room.max(2.0 * sizes.least);
+        let upper = (rows * video as f32 / count).clamp(sizes.least, rows - sizes.least);
+        (upper / (rows + mix)).clamp(0.05, 0.95)
+    } else {
+        0.5
+    };
+    (height, split)
+}
+
+/// The toolbar lead reports Nest and Fit in the order they were drawn.
+pub(crate) fn after(app: &mut FilmcraftApp, ui: &Ui, toolbar: &TimelineToolbar, rect: Rect, seq: &Sequence) {
+    let ctx = ui.ctx();
     if toolbar.lead.first().is_some_and(Response::clicked) {
         run(app, "sequence.nestSequences", json!({}));
+    }
+    if toolbar.lead.get(1).is_some_and(Response::clicked) {
+        let sizes = TrackSizes::of(&Env::of(ui).tokens);
+        let (height, split) = fit_tracks(seq, rect.bottom() - toolbar.settings.rect.bottom(), &sizes);
+        let view = &mut app.ui.timeline;
+        view.fit_requested = true;
+        view.video_track_h = height;
+        view.audio_track_h = height;
+        view.split = split;
+        view.v_scroll = 0.0;
+        view.a_scroll = 0.0;
+        ctx.request_repaint();
     }
     if toolbar.snap.value().is_some() {
         run(app, "sequence.snap", json!({}));

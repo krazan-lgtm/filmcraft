@@ -181,8 +181,20 @@ pub fn display_name(name: &str) -> &str {
     filmcraft_engine::shortcuts::panel_label(name)
 }
 
-pub const WORKSPACES: [&str; 11] =
-    ["Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
+pub const WORKSPACES: [&str; 12] = [
+    "Editing",
+    "Assembly",
+    "Color",
+    "Effects",
+    "Audio",
+    "Captions and Graphics",
+    "Lined Script",
+    "Vertical",
+    "Learning",
+    "Review",
+    "All Panels",
+    "Timeline",
+];
 
 /// The user's workspaces file, beside `preferences.json` in the data directory.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
@@ -212,6 +224,9 @@ pub struct WorkspacePrefs {
     /// built-in. A missing field reads as false; new preferences start true.
     #[serde(default)]
     pub lined_script_builtin: bool,
+    /// Older files may already have a custom workspace using the Timeline command.
+    #[serde(default)]
+    pub timeline_builtin: bool,
     /// Written once the built-in workspaces fit the Tools panel to its tools. A file without it
     /// predates that, so a Tools panel in it at the old built-in width was never resized, and
     /// takes the new one. A missing field reads as false; new preferences start true.
@@ -221,7 +236,7 @@ pub struct WorkspacePrefs {
 
 impl Default for WorkspacePrefs {
     fn default() -> Self {
-        Self { saved: Vec::new(), current: String::new(), last: None, lined_script_builtin: true, tools_width_fitted: true }
+        Self { saved: Vec::new(), current: String::new(), last: None, lined_script_builtin: true, timeline_builtin: true, tools_width_fitted: true }
     }
 }
 
@@ -299,12 +314,13 @@ impl WorkspacePrefs {
         saved.extend(set.builtin.iter().filter_map(|b| set.overrides.get(&b.id).and_then(|w| entry(&b.name, w))));
         let current = set.current();
         let last = current.and_then(|c| set.edited.get(&c.id).and_then(|w| entry(&c.name, w)));
-        // the set holds the built-in Lined Script, so a saved one is changes to it
+        // The set already includes the built-ins, so entries with their names are saved overrides.
         WorkspacePrefs {
             saved,
             current: current.map_or_else(|| set.current.clone(), |c| c.name.clone()),
             last,
             lined_script_builtin: true,
+            timeline_builtin: true,
             tools_width_fitted: true,
         }
     }
@@ -330,7 +346,7 @@ impl WorkspacePrefs {
             return Self::default();
         };
         let mut prefs: Self = serde_json::from_slice(&bytes).unwrap_or_default();
-        prefs.keep_custom_lined_script();
+        prefs.keep_custom_workspaces();
         // Before #5364 the built-in Lined Script workspace was named `Script`. A file still on it
         // opens the restored built-in. A saved `Script` is the user's own workspace and stays theirs.
         if prefs.current == "Script" && !prefs.saved.iter().any(|entry| entry.name == "Script") {
@@ -341,24 +357,29 @@ impl WorkspacePrefs {
         }
         prefs
     }
-    /// A file from before the built-in Lined Script may hold the user's own workspace whose menu
-    /// command is the built-in's (`window.workspace.linedscript`): "Lined Script", or any name
-    /// with the same slug. Keep its layout under a distinct name whose command is free, and keep
-    /// it current if it was. Preferences already marked are left alone.
-    fn keep_custom_lined_script(&mut self) {
-        if self.lined_script_builtin {
-            return;
+    /// Migrate only files that predate each built-in. Saved changes to a built-in keep its name.
+    fn keep_custom_workspaces(&mut self) {
+        if !self.lined_script_builtin {
+            self.keep_custom_workspace("Lined Script", RENAMED_CUSTOM_LINED_SCRIPT);
+            self.lined_script_builtin = true;
         }
-        self.lined_script_builtin = true;
-        let builtin = slug("Lined Script");
+        if !self.timeline_builtin {
+            self.keep_custom_workspace("Timeline", "Timeline (custom)");
+            self.timeline_builtin = true;
+        }
+    }
+
+    /// Preserve a user's layout and current selection under a name with a free menu command.
+    fn keep_custom_workspace(&mut self, builtin: &str, renamed: &str) {
+        let builtin = slug(builtin);
         if !self.saved.iter().any(|entry| slug(&entry.name) == builtin) {
             return;
         }
         let taken = |saved: &[SavedWorkspace], name: &str| saved.iter().any(|entry| slug(&entry.name) == slug(name));
-        let mut name = RENAMED_CUSTOM_LINED_SCRIPT.to_string();
+        let mut name = renamed.to_string();
         let mut n = 2;
         while taken(&self.saved, &name) {
-            name = format!("{RENAMED_CUSTOM_LINED_SCRIPT} {n}");
+            name = format!("{renamed} {n}");
             n += 1;
         }
         for entry in self.saved.iter_mut().filter(|entry| slug(&entry.name) == builtin) {
@@ -831,6 +852,21 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
         )
     };
     match name {
+        // Keep the full width for tracks. The bin and Source share a slot so opening media
+        // leaves Program, the inspector and the sequence in place.
+        "Timeline" => vsplit(
+            Ratio(0.52),
+            hsplit(
+                Ratio(0.29),
+                tabs(&[Project, Source, MediaBrowser, Libraries, Info, Markers, History], 0),
+                hsplit(
+                    Ratio(0.6),
+                    tabs(&[Program], 0),
+                    tabs(&[Properties, EffectControls, Effects, Text, EssentialGraphics, AudioClipMixer, Metadata], 0),
+                ),
+            ),
+            bottom_editing(),
+        ),
         "Assembly" => vsplit(
             Ratio(0.52),
             hsplit(
@@ -1067,6 +1103,7 @@ mod tests {
             current: "Mine".into(),
             last: None,
             lined_script_builtin: true,
+            timeline_builtin: true,
             tools_width_fitted: true,
         };
         let loaded = saved_docking(&prefs, "Mine");
@@ -1124,7 +1161,7 @@ mod tests {
         assert_eq!(*size, SplitSize::FixedFirst(300.0));
         assert_eq!(saved_docking(&prefs, "Broken"), workspace("Broken"));
         let saved = SavedWorkspace { name: "Mine".into(), workspace: serde_json::to_value(Workspace::new(mine.clone())).unwrap(), ..Default::default() };
-        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true };
+        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), ..WorkspacePrefs::default() };
         let text = serde_json::to_string(&prefs).unwrap();
         assert!(!text.contains("\"layout\":{\"Split\""), "{text}");
         let back: WorkspacePrefs = serde_json::from_str(&text).unwrap();
@@ -1141,9 +1178,10 @@ mod tests {
             current: "linedscript".into(),
             last: Some(saved("linedscript")),
             lined_script_builtin: false,
+            timeline_builtin: true,
             tools_width_fitted: true,
         };
-        prefs.keep_custom_lined_script();
+        prefs.keep_custom_workspaces();
         let names: Vec<&str> = prefs.saved.iter().map(|entry| entry.name.as_str()).collect();
         assert_eq!(names, ["Lined Script (custom) 2", "lined script (custom)"]);
         assert_eq!(prefs.current, "Lined Script (custom) 2");
@@ -1157,9 +1195,10 @@ mod tests {
             current: "Lined Script".into(),
             last: None,
             lined_script_builtin: true,
+            timeline_builtin: true,
             tools_width_fitted: true,
         };
-        marked.keep_custom_lined_script();
+        marked.keep_custom_workspaces();
         assert_eq!(marked.saved[0].name, "Lined Script");
     }
 
@@ -1373,6 +1412,7 @@ mod tests {
                 current: "Mine".into(),
                 last: None,
                 lined_script_builtin: true,
+                timeline_builtin: true,
                 tools_width_fitted: true,
             };
             let text = serde_json::to_string(&prefs).unwrap();

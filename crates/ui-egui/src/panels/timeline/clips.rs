@@ -312,6 +312,22 @@ fn thumbnails(
     });
 }
 
+/// On short rows the lane overlays the name on the picture. Keep thumbnails and peaks below the text.
+fn picture_area(mut picture: Rect, name_band: Rect, names: bool) -> Rect {
+    if names {
+        picture.min.y = picture.top().max(name_band.bottom());
+    }
+    picture
+}
+
+/// Give the name its own shade of the label colour. On bright custom labels a tint alone
+/// may not be enough for the lane's text, especially with high contrast enabled.
+fn name_band_fill(fill: craft::theme::Rgba, ink: craft::theme::Rgba, contrast: craft::theme::Contrast) -> craft::theme::Rgba {
+    use craft::theme::{Opacity, Rgba, contrast_ratio, ensure_contrast, over, text_contrast_min};
+    let shade = if contrast_ratio(Rgba::BLACK, ink) >= contrast_ratio(Rgba::WHITE, ink) { Rgba::BLACK } else { Rgba::WHITE };
+    ensure_contrast(over(shade.faded(Opacity::TINT), fill), ink, text_contrast_min(contrast))
+}
+
 /// The ink of a clip's fx badge on the clip's `fill`: the warning hue for standard effects, the name's ink as secondary
 /// ink for changed intrinsics, each moved only as far as it needs to hold the text minimum of `contrast` there. A
 /// clip's body keeps its label colour in every theme, so the badge starts from the inks drawn on strong fills
@@ -347,24 +363,29 @@ pub(super) fn paint(app: &FilmcraftApp, cx: &ContentPainterCx<'_>, face: &ClipFa
     let w = body.width();
     let rate = seq.settings.frame_rate;
     cx.clipped(visible, |cx| {
+        let sx = cx.style_cx();
+        let tokens = &sx.tokens;
+        let mut content = face.clone();
+        let named = !info.name.is_empty();
+        content.picture = picture_area(face.picture, face.name_band, named);
+        let mut fill = face.fill.0.into();
+        if named && visible.intersects(face.name_band) {
+            fill = name_band_fill(fill, tokens.color.text.on_strong, sx.contrast());
+            cx.data_shapes([Shape::rect_filled(face.name_band.intersect(visible), 0.0, sx.color(fill).egui())]);
+        }
         if tr.kind == TrackKind::Video && app.ui.timeline.show_thumbnails && w > 20.0 && it.enabled {
-            thumbnails(app, cx, face, it, stored, rate, visible);
+            thumbnails(app, cx, &content, it, stored, rate, visible);
         }
         if tr.kind == TrackKind::Audio
             && app.ui.timeline.show_waveforms
             && w > 3.0
             && let Some(peaks) = app.tl.peaks.peaks_for(app, Some(cx.painter.ctx()), it.item, it.audio_stream)
         {
-            waveforms::paint(app, cx, face, visible, it, peaks, previewed.is_some());
+            waveforms::paint(app, cx, &content, visible, it, peaks, previewed.is_some());
         }
-        let sx = cx.style_cx();
-        let tokens = &sx.tokens;
         // fx badge at the end of the name band: the warning tone for standard effects, quieter for changed intrinsics
         if (it.has_standard_effects() || it.has_modified_intrinsics()) && w > 40.0 {
-            // The badge stands on the clip's label fill, as the lane paints it.
-            let palette = super::label_palette(app).0;
-            let fill = palette[usize::from(info.label.unwrap_or_default().0) % palette.len()];
-            let tone = fx_badge_ink(tokens, it.has_standard_effects(), fill.into(), sx.contrast());
+            let tone = fx_badge_ink(tokens, it.has_standard_effects(), fill, sx.contrast());
             let room = Rect::from_min_max(face.name_band.min, pos2(face.name_band.max.x - tokens.space.pad.control, face.name_band.max.y));
             cx.with_draw(|draw| {
                 let _ = draw.text(room, &TextRun::new("fx").role(TypeRole::Caption).color(sx.color(tone)).align(HAlign::End));
@@ -541,6 +562,30 @@ mod tests {
         app.session.execute("edit.redo", json!({})).unwrap();
         settle(&mut app);
         assert!(clips(&app).iter().all(|c| app.tl.duplicates.of(*c).is_some()), "both are marked again after redo");
+    }
+
+    #[test]
+    fn compact_clips_clear_the_name_and_reclaim_the_space_when_names_are_hidden() {
+        let picture = Rect::from_min_size(pos2(10.0, 20.0), vec2(80.0, 24.0));
+        let name = Rect::from_min_size(picture.min, vec2(picture.width(), 14.0));
+        let below = picture_area(picture, name, true);
+        assert_eq!(below.top(), name.bottom());
+        assert_eq!(below.bottom(), picture.bottom());
+        assert_eq!(picture_area(picture, name, false), picture);
+        assert_eq!(picture_area(below, name, true), below);
+    }
+
+    #[test]
+    fn clip_names_read_on_both_dark_and_bright_user_labels() {
+        use craft::theme::{Contrast, Rgba, contrast_ratio, text_contrast_min};
+        for contrast in [Contrast::Standard, Contrast::High] {
+            for ink in [Rgba::WHITE, Rgba::BLACK] {
+                for fill in [Rgba::rgb(28, 73, 95), Rgba::rgb(203, 197, 58)] {
+                    let band = name_band_fill(fill, ink, contrast);
+                    assert!(contrast_ratio(band, ink) >= text_contrast_min(contrast));
+                }
+            }
+        }
     }
 
     /// Both fx badges read on the clips they mark in every FilmCraft look, Light included: over each default media

@@ -313,7 +313,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     .divider(tv.split)
                     .content(move |cx, face, visible, info| clips::paint(shared, cx, face, visible, info))
                     .wheel_scroll(wheel)
-                    .toolbar_lead(move |ui: &mut egui::Ui| vec![toolbar::nest(ui, nest_on)])
+                    .toolbar_lead(move |ui: &mut egui::Ui| vec![toolbar::nest(ui, nest_on), toolbar::fit_button(ui)])
                     .split_marks(split)
                     .render_bar(&render_bar)
                     .work_area_tooltip(work_area_tip(seq))
@@ -360,7 +360,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         app.tl.laid_out = Some(seq_id);
     }
     if let Some(toolbar) = &output.toolbar {
-        toolbar::after(app, ui.ctx(), toolbar);
+        toolbar::after(app, ui, toolbar, rect, seq);
         toolbar::settings(app, ui, &toolbar.settings);
     }
     if let Some(error) = &output.timecode_error {

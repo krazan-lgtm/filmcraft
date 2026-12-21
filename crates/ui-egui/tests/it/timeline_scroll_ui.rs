@@ -35,6 +35,35 @@ fn none() -> Value {
     json!({})
 }
 
+#[test]
+fn fit_frames_the_sequence_and_tracks_without_moving_the_playhead_or_editing_media() {
+    let mut d = Driver::demo();
+    d.menu("window.workspace.timeline", none());
+    let project = d.app().session.project.clone();
+    let undo = d.app().session.history.undo.len();
+    let playhead = d.app().session.playhead();
+    let tv = &mut d.app().ui.timeline;
+    tv.video_track_h = 150.0;
+    tv.audio_track_h = 180.0;
+    tv.v_scroll = 70.0;
+    tv.a_scroll = 90.0;
+    d.set_view(4.0, 400.0);
+    d.click("timeline.fit");
+    d.frames(3);
+    let (start, zoom) = d.view();
+    assert_eq!(start, 0.0);
+    assert!(zoom < 400.0);
+    let tv = &d.app().ui.timeline;
+    assert!(tv.video_track_h < 150.0 && tv.audio_track_h < 180.0);
+    assert_eq!((tv.v_scroll, tv.a_scroll), (0.0, 0.0));
+    assert_eq!(d.app().session.playhead(), playhead);
+    assert!(std::sync::Arc::ptr_eq(&project, &d.app().session.project));
+    assert_eq!(d.app().session.history.undo.len(), undo);
+
+    d.set_view(2.0, 300.0);
+    assert_eq!(d.view(), (2.0, 300.0), "Fit must not fight later manual zoom");
+}
+
 /// Show Video Thumbnails ▸ Continuous asks for frames across each video clip, not only its head;
 /// `ui.set` switches the mode (and Off) and refuses an unknown one.
 #[test]
