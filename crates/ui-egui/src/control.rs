@@ -860,9 +860,13 @@ fn set_timeline(app: &mut FilmcraftApp, p: &Value) -> Result<(), String> {
     }
     if let Some(v) = tl.get("videoTrackHeight").and_then(Value::as_f64) {
         app.ui.timeline.video_track_h = v as f32;
+        let tracks = crate::state::kind_tracks(&app.session, true);
+        app.ui.timeline.track_heights.retain(|id, _| !tracks.contains(id));
     }
     if let Some(v) = tl.get("audioTrackHeight").and_then(Value::as_f64) {
         app.ui.timeline.audio_track_h = v as f32;
+        let tracks = crate::state::kind_tracks(&app.session, false);
+        app.ui.timeline.track_heights.retain(|id, _| !tracks.contains(id));
     }
     if let Some(v) = tl.get("showVideoNames").and_then(Value::as_bool) {
         app.ui.timeline.show_video_names = v;

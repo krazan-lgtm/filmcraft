@@ -3788,8 +3788,16 @@ fn build() -> Vec<CommandSpec> {
             let t = time_p(s, p, "").unwrap_or(s.playhead());
             let tr = track_p(s, p, "track", "timeline.razor")?;
             let clip = clip_p(p, "clip");
-            let n = if let Some(c) = clip {
-                let clips = with_links(s, &[c]);
+            let clips = clip.map(|c| with_links(s, &[c]));
+            // nothing under the blade: no edit, so no undo step that would seem to do nothing
+            let under = |i: &filmcraft_project::TrackItem| i.start < t && t < i.end() && clips.as_ref().is_none_or(|clips| clips.contains(&i.id));
+            let cuts = s
+                .active_sequence()
+                .is_some_and(|q| q.all_tracks().any(|x| !x.locked && (clip.is_some() || tr.is_none_or(|id| id == x.id)) && x.items.iter().any(under)));
+            if !cuts {
+                return Ok(json!({"cuts": 0}));
+            }
+            let n = if let Some(clips) = clips {
                 s.edit_sequence("Razor", |q, ctx, _| Ok(edit::razor_items(q, &clips, t, ctx)))?
             } else {
                 let tracks: Vec<TrackId> = tr.into_iter().collect();
@@ -4588,6 +4596,8 @@ fn build() -> Vec<CommandSpec> {
         cmd!("project.cleanUpBackups", "Clean Up Backups", [], None, r#"{"confirmation":str}"#, crate::folder_recovery::available, Session::clean_up_backups),
     ]);
     v.extend(crate::presets::commands());
+    v.extend(crate::looks::commands());
+    v.extend(crate::transition_templates::commands());
     v.extend(crate::export_tools::commands());
     v.extend(crate::transcript::commands());
     v.extend(crate::panels::commands());

@@ -25,6 +25,9 @@ pub(crate) struct GraphicsTools {
     pen: PenTool,
     /// The Program canvas the tools last ran on, which a tool switch tells (`select_tool`).
     canvas: Option<egui::Id>,
+    /// Where the playhead was when a click on the picture started playback, until the next click: a double click selects
+    /// what it hit in that frame.
+    click_played_from: Option<filmcraft_time::Tick>,
 }
 
 impl Default for GraphicsTools {
@@ -35,7 +38,14 @@ impl Default for GraphicsTools {
         let mut options = craft::draw::ui::pen::PathOptionsSettings::default();
         options.rubber_band = true;
         pen.mode(PenMode::Corners).shape(PenShape::closed(3)).path_options(options);
-        GraphicsTools { selection: SelectionTool::default(), text: TypeTool::default(), shape: ShapeDragTool::new(), pen, canvas: None }
+        GraphicsTools {
+            selection: SelectionTool::default(),
+            text: TypeTool::default(),
+            shape: ShapeDragTool::new(),
+            pen,
+            canvas: None,
+            click_played_from: None,
+        }
     }
 }
 
@@ -133,6 +143,8 @@ enum Action {
     EndEdit,
     /// Let go of the layers and the mask (`deselect_on_monitor`).
     Deselect,
+    /// A plain click at the point, on a layer or not: plays or stops ([`click_plays`]).
+    Click { at: Point, layer: bool },
     /// Edit a text layer's text with a selection, in characters.
     Edit { clip: u64, layer: usize, anchor: usize, caret: usize },
     /// Select the clip whose picture is under the point, and its Motion.
@@ -150,11 +162,19 @@ fn apply(app: &mut FilmcraftApp, doc: Rect, frame: (u32, u32), action: Action) {
         Action::Run(command, params) => run_actions(app, vec![(command, params)]),
         Action::EndEdit => super::session::end(app),
         Action::Deselect => deselect_on_monitor(app),
+        Action::Click { at, layer } => click_plays(app, doc, at, layer),
         Action::Edit { clip, layer, anchor, caret } => {
             app.ui.focused = crate::dock::PanelKind::Program;
             super::session::start(app, clip, layer, TextSelection::new(anchor, caret));
         }
         Action::SelectClipAt(at) => {
+            // the first click of the double click started playback: back to the frame that was double-clicked
+            if let Some(from) = app.graphics_tools.click_played_from.take()
+                && app.playback.playing
+            {
+                app.stop();
+                app.session.set_playhead(from);
+            }
             // the clips' pictures are placed in sequence pixels
             let aspect = f64::from(doc.width()) / f64::from(frame.0.max(1));
             crate::panels::transform_handles::select_clip_at(app, Vec2::new(at.x / aspect, at.y));
@@ -195,6 +215,22 @@ fn apply(app: &mut FilmcraftApp, doc: Rect, frame: (u32, u32), action: Action) {
             run_actions(app, vec![("graphics.newShape".into(), params)]);
         }
     }
+}
+
+/// A plain click on the Program picture with the Selection tool plays, and stops while it plays, as Space does. A click
+/// that has something else to do does not start playback: on a layer it selects the layer, and with a layer, a mask or
+/// a text edit active it lets go of that.
+fn click_plays(app: &mut FilmcraftApp, doc: Rect, at: Point, layer: bool) {
+    app.graphics_tools.click_played_from = None;
+    let state = &app.session.state;
+    let busy = layer || !state.graphic_layers.is_empty() || state.selected_mask.is_some() || app.ui.gfx_edit.is_some();
+    if !doc.contains(doc_pos(at)) || (busy && !app.playback.playing) {
+        return;
+    }
+    if !app.playback.playing {
+        app.graphics_tools.click_played_from = Some(app.session.playhead());
+    }
+    app.toggle_play(1.0);
 }
 
 fn doc_pos(p: Point) -> Pos2 {
@@ -368,6 +404,9 @@ impl CanvasTool for SelectionTool {
             }
             _ if press.clicks >= 2 => self.actions.push(Action::SelectClipAt(press.at)),
             Some(layer) => {
+                if !(press.mods.shift || press.mods.cmd) {
+                    self.actions.push(Action::Click { at: press.at, layer: true });
+                }
                 self.actions.push(Action::EndEdit);
                 // Shift-click adds or removes a layer of the selected graphic, ⌘/Ctrl-click removes
                 // it (#2186); a plain click selects only it
@@ -383,7 +422,13 @@ impl CanvasTool for SelectionTool {
                 };
                 self.actions.push(Action::Run("graphics.selectLayer".into(), json!({"clip": layer.clip.0, "layers": layers})));
             }
-            None => self.actions.push(Action::Deselect),
+            None => {
+                // before the layers are let go of: with one selected, the click only does that
+                if !(press.mods.shift || press.mods.cmd) {
+                    self.actions.push(Action::Click { at: press.at, layer: false });
+                }
+                self.actions.push(Action::Deselect);
+            }
         }
     }
 

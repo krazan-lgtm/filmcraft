@@ -208,7 +208,7 @@ fn defaults(app: &mut FilmcraftApp, cmd: &str, bin: Option<Option<u64>>) -> Resu
             Value::Null,
         ),
         "sequence.transcribe" => (
-            json!({"language":"auto","track":"mix","diarize":true}),
+            json!({"language":"auto","track":"mix","diarize":true,"captions":true}),
             json!({"tracks":s.active_sequence().map(|q| (1..=q.audio_tracks.len()).map(|i| format!("A{i}")).collect::<Vec<_>>()).unwrap_or_default()}),
         ),
         "file.saveAsTemplate" => (json!({"name":s.project.name}), Value::Null),
@@ -463,6 +463,7 @@ fn params_for(cmd: &str, info: &Value, fields: &DialogFields) -> Vec<Param> {
                 choice("language", tl!("Language"), &languages, false),
                 choice("track", tl!("Audio analysis"), &tracks, false),
                 check("diarize", tl!("Recognize when different speakers are talking")),
+                check("captions", tl!("Add captions to the Timeline when done")),
             ]
         }
         "clip.sourceSettings" => source_settings_rows(info),

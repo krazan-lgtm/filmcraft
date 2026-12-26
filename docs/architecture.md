@@ -184,6 +184,9 @@ pub struct CommandSpec {
   and on success push the old `Arc<Project>` with the label onto the undo stack (200 entries).
   On error nothing changes. `edit.undo` and `edit.redo` swap snapshots. Thanks to structural sharing
   a snapshot costs little.
+  A sequence's clips, transitions, captions and each clip's effects are `filmcraft_project::Shared`: a copy points at
+  the same allocation until it is written to, so a step holds only what its edit changed. Write through `iter_mut` or
+  `retain` only when something changes: the write itself makes the copy.
 - **Editor state** (`EditorState`: active sequence, playheads, selection, targeting, edit points…)
   is serde, so agents can read it with `state.inspect`.
 - **Events** (`ProjectChanged`, `Toast`, `OpenSequence`, `OpenSource`) are drained by frontends

@@ -193,11 +193,15 @@ pub fn track_range_empty(track: &Track, range: TimeRange) -> bool {
 /// changed, so commands need not call it themselves.
 pub fn remove_orphan_transitions(track: &mut Track) {
     let ids: HashMap<ClipId, (Tick, Tick)> = track.items.iter().map(|i| (i.id, (i.start, i.end()))).collect();
-    track.transitions.retain(|tr| match (tr.from, tr.to) {
+    let holds = |tr: &Transition| match (tr.from, tr.to) {
         (Some(f), Some(t)) => matches!((ids.get(&f), ids.get(&t)), (Some(&(_, end)), Some(&(start, _))) if end == start),
         (Some(c), None) | (None, Some(c)) => ids.contains_key(&c),
         (None, None) => false,
-    });
+    };
+    // written to only when one goes: the list stays shared with the copies Undo keeps
+    if !track.transitions.iter().all(holds) {
+        track.transitions.retain(holds);
+    }
 }
 
 /// Where a transition sits: the incoming clip's start, or the outgoing clip's end for a fade to nothing.

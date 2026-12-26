@@ -205,6 +205,9 @@ pub struct TimelineView {
     pub split: f32,
     pub video_track_h: f32,
     pub audio_track_h: f32,
+    /// The tracks resized on their own, by track id: the others keep their kind's height above.
+    #[serde(default)]
+    pub track_heights: std::collections::BTreeMap<u64, f32>,
     /// The track headers' whole width, the strip and the switches included.
     pub header_w: f32,
     pub show_thumbnails: bool,
@@ -310,6 +313,36 @@ fn thumbnail_mode_default() -> craft::timeline::ui::ThumbnailMode {
     craft::timeline::ui::ThumbnailMode::Head
 }
 
+impl TimelineView {
+    /// The height of track `id`: its own, else its kind's.
+    pub fn track_height(&self, id: u64, video: bool) -> f32 {
+        self.track_heights.get(&id).copied().unwrap_or(if video { self.video_track_h } else { self.audio_track_h })
+    }
+
+    /// Every track at `video` or `audio`, the ones with a height of their own too.
+    pub fn set_all_heights(&mut self, video: f32, audio: f32) {
+        (self.video_track_h, self.audio_track_h) = (video, audio);
+        self.track_heights.clear();
+    }
+
+    /// The video (or audio) tracks `by` taller, each from the height it has. `tracks` are the ids of that kind.
+    pub fn grow_kind(&mut self, video: bool, by: f32, tracks: &[u64]) {
+        use crate::panels::keyboard::{MAX_TRACK_H, MIN_TRACK_H};
+        let kind = if video { &mut self.video_track_h } else { &mut self.audio_track_h };
+        *kind = (*kind + by).clamp(MIN_TRACK_H, MAX_TRACK_H);
+        for id in tracks {
+            if let Some(height) = self.track_heights.get_mut(id) {
+                *height = (*height + by).clamp(MIN_TRACK_H, MAX_TRACK_H);
+            }
+        }
+    }
+}
+
+/// The ids of the active sequence's video or audio tracks.
+pub(crate) fn kind_tracks(session: &filmcraft_engine::Session, video: bool) -> Vec<u64> {
+    session.active_sequence().map(|seq| if video { &seq.video_tracks } else { &seq.audio_tracks }).into_iter().flatten().map(|track| track.id.0).collect()
+}
+
 impl Default for TimelineView {
     fn default() -> Self {
         Self {
@@ -321,6 +354,7 @@ impl Default for TimelineView {
             split: 0.5,
             video_track_h: 60.0,
             audio_track_h: 56.0,
+            track_heights: Default::default(),
             header_w: 204.0,
             show_thumbnails: true,
             thumbnail_mode: thumbnail_mode_default(),
@@ -488,6 +522,8 @@ pub struct MonitorRuntime {
     /// The marker whose menu is open on the ruler, and where the menu hangs: the strip reports the request in one
     /// pass only, and the menu shows each pass until it closes.
     pub marker_menu: Option<(u64, craft::ui::contract::overlay::Anchor)>,
+    /// Where the Source playhead was when a click on the picture started playback, until the next click.
+    pub(crate) click_played_from: Option<filmcraft_time::Tick>,
 }
 
 /// One connected display offered by Full Screen on Monitor.
@@ -718,6 +754,9 @@ pub struct UiState {
     /// Text to Speech panel: the script and voice settings being written or edited.
     #[serde(default)]
     pub tts: crate::panels::tts::TtsDraft,
+    /// Claude Transitions panel: the length set for the next ones, in seconds (none: each template's own).
+    #[serde(default)]
+    pub transition_seconds: Option<f64>,
     /// Export mode: settings, preset, destination, range, the Preset Manager and Quick Export.
     #[serde(default)]
     pub export: crate::panels::export_mode::ExportUi,
@@ -933,6 +972,7 @@ impl Default for UiState {
             keyframe_selection: Vec::new(),
             essential_sound_tab: "Edit".into(),
             tts: Default::default(),
+            transition_seconds: None,
             export: Default::default(),
             text_tab: captions_tab(),
             script: Default::default(),

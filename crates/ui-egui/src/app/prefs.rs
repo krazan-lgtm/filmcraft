@@ -176,7 +176,7 @@ impl FilmcraftApp {
             self.timeline_view_of = None;
             return;
         };
-        let stored = self.session.state.timeline_views.get(&active).copied();
+        let stored = self.session.state.timeline_views.get(&active).cloned();
 
         let v = &mut self.ui.timeline;
         let shown = filmcraft_engine::project::SequenceView {
@@ -186,33 +186,36 @@ impl FilmcraftApp {
             a_scroll: v.a_scroll,
             video_track_h: v.video_track_h,
             audio_track_h: v.audio_track_h,
+            track_heights: v.track_heights.clone(),
         };
         let show = |v: &mut state::TimelineView, s: filmcraft_engine::project::SequenceView| {
             v.time = craft::timeline::TimeView::new(filmcraft_time::Tick::from_seconds_f64(s.scroll), s.pps);
             (v.v_scroll, v.a_scroll, v.video_track_h, v.audio_track_h) = (s.v_scroll, s.a_scroll, s.video_track_h, s.audio_track_h);
+            v.track_heights = s.track_heights;
             (v.fit_requested, v.fit_empty) = (false, None);
         };
         if self.timeline_view_of != Some(active) {
             self.timeline_view_of = Some(active);
             match stored.and_then(|s| s.checked()) {
                 Some(s) => {
-                    show(v, s);
+                    show(v, s.clone());
                     self.timeline_view_last = Some(s);
                 }
                 None => {
                     (v.v_scroll, v.a_scroll) = (0.0, 0.0);
+                    v.track_heights.clear();
                     (v.fit_requested, v.fit_empty) = (true, None);
                     self.timeline_view_last = None;
                 }
             }
         } else if v.fit_requested {
             // the panel has not fitted the sequence yet: nothing to keep
-        } else if self.timeline_view_last != Some(shown) {
-            self.session.state.timeline_views.insert(active, shown);
+        } else if self.timeline_view_last.as_ref() != Some(&shown) {
+            self.session.state.timeline_views.insert(active, shown.clone());
             self.timeline_view_last = Some(shown);
         } else if let Some(s) = stored.filter(|s| *s != shown).and_then(|s| s.checked()) {
-            show(v, s);
-            self.timeline_view_last = Some(s);
+            show(v, s.clone());
+            self.timeline_view_last = Some(s.clone());
             self.session.state.timeline_views.insert(active, s);
         }
     }

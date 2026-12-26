@@ -450,9 +450,6 @@ fn journal_costs_the_ui_thread_only_a_handoff() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// Scratch Disks folders named in a project file are used only when they are inside the project's
-/// folder or were chosen on this computer: otherwise auto-saves and previews go to the default
-/// location, nothing is written to the named folder, and the user is told.
 #[test]
 fn shared_scratch_rotates_each_saved_project_independently() {
     let root = tempfile::tempdir().unwrap();
@@ -489,6 +486,9 @@ fn shared_scratch_rotates_each_saved_project_independently() {
     assert_eq!(std::fs::read(legacy).unwrap(), b"legacy");
 }
 
+/// Scratch Disks folders named in a project file are used only when they are inside the project's
+/// folder or were chosen on this computer: otherwise auto-saves and previews go to the default
+/// location, nothing is written to the named folder, and the user is told.
 #[test]
 fn project_scratch_folders_outside_the_project_are_not_used() {
     let d = temp_dir("scratch-trust");

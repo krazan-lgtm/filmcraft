@@ -513,8 +513,8 @@ impl Builder {
             link: None,
             group: None,
             effects: match kind {
-                TrackKind::Video => effect::intrinsic_video(),
-                TrackKind::Audio => effect::intrinsic_audio(),
+                TrackKind::Video => effect::intrinsic_video().into(),
+                TrackKind::Audio => effect::intrinsic_audio().into(),
             },
             markers: Vec::new(),
             gain_db: 0.0,
@@ -650,7 +650,7 @@ pub(crate) fn overwrite(track: &mut Track, item: TrackItem, alloc: &mut dyn FnMu
         }
     }
     out.push(item);
-    track.items = out;
+    track.items = out.into();
     track.sort();
 }
 

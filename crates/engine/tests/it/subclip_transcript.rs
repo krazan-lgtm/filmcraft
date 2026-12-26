@@ -57,7 +57,7 @@ fn place_at_frame(s: &mut Session, item: ItemId, frame: i64) {
 }
 
 fn audio_clips(s: &Session) -> Vec<TrackItem> {
-    s.active_sequence().unwrap().audio_tracks[0].items.clone()
+    s.active_sequence().unwrap().audio_tracks[0].items.clone().into_inner()
 }
 
 fn inspect_words(s: &mut Session) -> Vec<Value> {

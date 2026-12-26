@@ -8,7 +8,7 @@ use craft::behavior::{ColumnWidth, EditEvent, SelectionChange};
 use craft::timeline::ui::{DragEvent, LineOwner, MarkerEdit, TimelineEdit, TrackSwitch, TransitionEdit, ValueLineEdit};
 use craft::timeline::{ClipEdge, ClipEdit, TrimKind};
 use filmcraft_project::mixer::LANE_VOLUME;
-use filmcraft_project::{ClipId, ItemKind, Sequence, TrackId, TrackKind, TransitionId};
+use filmcraft_project::{ClipId, ItemKind, Sequence, TrackId, TransitionId};
 use filmcraft_time::Tick;
 use serde_json::{Value, json};
 
@@ -72,22 +72,7 @@ fn apply_one(app: &mut FilmcraftApp, ctx: &egui::Context, edit: &TimelineEdit) {
             let name = label.and_then(|c| filmcraft_project::Label::ALL.get(c.0 as usize).map(|l| l.name())).unwrap_or("");
             exec(app, "timeline.setTrack", json!({"track": track.0, "label": name}));
         }
-        // A cancelled drag goes back to the height the track had before it.
-        TimelineEdit::TrackHeight { track, height, from, .. } => {
-            let shown = match height {
-                DragEvent::Begin(h) | DragEvent::Update(h) | DragEvent::Commit(h) | DragEvent::Set(h) => Some(*h),
-                DragEvent::Cancel => Some(*from),
-                _ => None,
-            };
-            if let Some(h) = shown {
-                let video = app.session.active_sequence().and_then(|seq| seq.track(TrackId(track.0))).map(|t| t.kind == TrackKind::Video);
-                match video {
-                    Some(true) => app.ui.timeline.video_track_h = h,
-                    Some(false) => app.ui.timeline.audio_track_h = h,
-                    None => {}
-                }
-            }
-        }
+        TimelineEdit::TrackHeight { track, height, from, .. } => track_height(app, ctx, TrackId(track.0), height, *from),
         TimelineEdit::HeaderWidth(event) => {
             if let Some(ColumnWidth::Fixed(w)) = event.landed() {
                 app.ui.timeline.header_w = *w;
@@ -135,6 +120,47 @@ fn apply_one(app: &mut FilmcraftApp, ctx: &egui::Context, edit: &TimelineEdit) {
         TimelineEdit::Line { owner, edit, .. } => line(app, *owner, edit),
         _ => {}
     }
+}
+
+/// Resizes one track, by a drag of the line under it or a double click on its header; the others keep their heights. A
+/// cancelled drag goes back to the height the track had before it.
+///
+/// The video tracks stand on the divider and grow upward, so the line between V2 and V1 is the top of V1, which has to
+/// follow the pointer: V1 takes that drag, though the framework reports the line as V2's.
+fn track_height(app: &mut FilmcraftApp, ctx: &egui::Context, track: TrackId, height: &DragEvent<f32>, from: f32) {
+    use crate::panels::keyboard::{MAX_TRACK_H, MIN_TRACK_H};
+    if let DragEvent::Begin(_) = height {
+        app.tl.resize = ctx.input(|i| i.pointer.press_origin()).and_then(|press| track_under_line(app, track, press.y));
+    }
+    let resize = app.tl.resize.filter(|resize| resize.line_of == track);
+    let shown = match (resize, height) {
+        (Some(resize), DragEvent::Begin(_) | DragEvent::Update(_) | DragEvent::Commit(_)) => {
+            ctx.input(|i| i.pointer.latest_pos()).map(|at| (resize.track, (resize.from + resize.press_y - at.y).clamp(MIN_TRACK_H, MAX_TRACK_H)))
+        }
+        (Some(resize), DragEvent::Cancel) => Some((resize.track, resize.from)),
+        (_, DragEvent::Begin(h) | DragEvent::Update(h) | DragEvent::Commit(h) | DragEvent::Set(h)) => Some((track, *h)),
+        (_, DragEvent::Cancel) => Some((track, from)),
+        _ => None,
+    };
+    if matches!(height, DragEvent::Commit(_) | DragEvent::Cancel) {
+        app.tl.resize = None;
+    }
+    if let Some((track, h)) = shown
+        && app.session.active_sequence().is_some_and(|seq| seq.track(track).is_some())
+    {
+        app.ui.timeline.track_heights.insert(track.0, h);
+    }
+}
+
+/// The video track under the line at the foot of `line_of`'s row, when a press at `y` took that line: the row's other
+/// line, over the top track, and the foot of V1 are its own.
+fn track_under_line(app: &FilmcraftApp, line_of: TrackId, y: f32) -> Option<super::TrackResize> {
+    let seq = app.session.active_sequence()?;
+    let under = seq.video_tracks.iter().position(|track| track.id == line_of)?.checked_sub(1)?;
+    let row = app.tl.rows.iter().find(|row| row.track.0 == line_of.0)?.rect;
+    let track = seq.video_tracks.get(under)?.id;
+    let from = app.ui.timeline.track_height(track.0, true);
+    ((y - row.bottom()).abs() < (y - row.top()).abs()).then_some(super::TrackResize { line_of, track, from, press_y: y })
 }
 
 /// Runs one engine command; its error goes to the status line.

@@ -39,9 +39,23 @@ pub(crate) use waveforms::request_peaks;
 /// Waveform peaks are kept per audio stream: (item, index into the media's `audio_streams`).
 pub type PeakKey = (ItemId, usize);
 
+/// A drag of the line between two video tracks, which resizes the lower one.
+#[derive(Clone, Copy, Debug)]
+struct TrackResize {
+    /// The track the framework reports the line for: the one over it.
+    line_of: filmcraft_project::TrackId,
+    /// The track the drag resizes.
+    track: filmcraft_project::TrackId,
+    /// Its height at the press.
+    from: f32,
+    /// Where the press was.
+    press_y: f32,
+}
+
 /// Session state of the Timeline.
 #[derive(Default)]
 pub struct TlState {
+    resize: Option<TrackResize>,
     /// Retain only the last sequence's render spans, without keeping the project alive.
     bar_project: std::sync::Weak<filmcraft_project::Project>,
     bar: craft_preview_policy::snapshot::Snapshot<(ItemId, u64), filmcraft_engine::previews::BarSpan>,
@@ -157,19 +171,57 @@ impl egui::Plugin for HeaderWheel {
 
 impl HeaderWheel {
     fn apply(&mut self, app: &mut FilmcraftApp, ctx: &egui::Context, seq: ItemId) {
-        use super::keyboard::{HEIGHT_STEP, MAX_TRACK_H, MIN_TRACK_H};
+        use super::keyboard::HEIGHT_STEP;
         if !self.last.is_some_and(|(v, _, _, id)| v == ctx.viewport_id() && id == seq) || app.control_input_only {
             return;
         }
         for (kind, lines) in self.pending.drain(..) {
-            let view = &mut app.ui.timeline;
-            let height = match kind {
-                craft::timeline::TrackKind::Video => &mut view.video_track_h,
-                craft::timeline::TrackKind::Audio => &mut view.audio_track_h,
+            let video = match kind {
+                craft::timeline::TrackKind::Video => true,
+                craft::timeline::TrackKind::Audio => false,
                 _ => continue,
             };
-            *height = (*height + HEIGHT_STEP * lines).clamp(MIN_TRACK_H, MAX_TRACK_H);
+            let tracks = crate::state::kind_tracks(&app.session, video);
+            app.ui.timeline.grow_kind(video, HEIGHT_STEP * lines, &tracks);
             ctx.request_repaint();
+        }
+    }
+}
+
+/// Where the lines between the tracks go, `width` thick: under each row and over the first of its pane, inside the part
+/// of the row its pane shows, so a track scrolled away leaves no line over the ruler or the other pane. A row is its
+/// whole rect, the part shown, and whether it is the first of its pane.
+fn rule_heights(rows: impl IntoIterator<Item = (Rect, Rect, bool)>, width: f32) -> Vec<(f32, egui::Rangef)> {
+    let mut out = Vec::new();
+    for (row, shown, first) in rows {
+        let edges = [first.then_some(row.top() + width / 2.0), Some(row.bottom() - width / 2.0)];
+        out.extend(edges.into_iter().flatten().filter(|y| shown.is_positive() && shown.y_range().contains(*y)).map(|y| (y, shown.x_range())));
+    }
+    out
+}
+
+/// A line between tracks holds this contrast on the panel: plain to see on empty lanes, quieter than text and clips.
+const TRACK_RULE_CONTRAST: f64 = 2.2;
+
+/// Lines from the headers across the lanes, so each track reads as its own row also where it has no clips. The
+/// framework rules only the headers. The playhead stays whole.
+fn track_rules(app: &FilmcraftApp, ui: &egui::Ui, rect: Rect) {
+    let env = craft::ui::runtime::env::Env::of(ui);
+    let tokens = &env.tokens;
+    let color = craft::theme::ensure_contrast(tokens.color.line.divider, tokens.color.surface.panel, TRACK_RULE_CONTRAST);
+    let stroke = egui::Stroke::new(tokens.stroke.thin, craft::ui::style::rgba_color(color));
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let head = app.tl.rows.first().zip(app.tl.axis.as_ref()).map(|(row, axis)| axis.x_of(app.session.playhead(), row.lane_left));
+    let rows = app.tl.rows.iter().enumerate().map(|(at, row)| (row.rect, row.visible, at == 0 || app.tl.rows[at - 1].kind != row.kind));
+    for (y, x) in rule_heights(rows, stroke.width) {
+        match head.filter(|head| x.contains(*head)) {
+            Some(head) => {
+                painter.hline(x.min..=head - 1.0, y, stroke);
+                painter.hline(head + 1.0..=x.max, y, stroke);
+            }
+            None => {
+                painter.hline(x, y, stroke);
+            }
         }
     }
 }
@@ -359,6 +411,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         app.tl.zones = Some(output.zones);
         app.tl.laid_out = Some(seq_id);
     }
+    track_rules(app, ui, rect);
     if let Some(toolbar) = &output.toolbar {
         toolbar::after(app, ui, toolbar, rect, seq);
         toolbar::settings(app, ui, &toolbar.settings);
@@ -371,4 +424,21 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         super::time_display::menu(app, ui, &time, "timeline.timecode");
     }
     menus::show(app, ui, &response);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every shown track is closed by a line; one scrolled past its pane's edge draws none outside the pane.
+    #[test]
+    fn track_lines_stay_inside_their_pane() {
+        let pane = Rect::from_min_max(egui::pos2(0.0, 100.0), egui::pos2(400.0, 200.0));
+        let row = |top: f32| Rect::from_min_max(egui::pos2(0.0, top), egui::pos2(400.0, top + 60.0));
+        let rows = [80.0, 140.0, 200.0].map(|top| (row(top), row(top).intersect(pane), top == 80.0));
+        let lines = rule_heights(rows, 1.0);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(lines.iter().all(|(y, _)| pane.y_range().contains(*y)));
+        assert!(rows[0].0.y_range().contains(lines[0].0) && rows[1].0.y_range().contains(lines[1].0));
+    }
 }

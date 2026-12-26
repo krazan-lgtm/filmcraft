@@ -439,7 +439,7 @@ impl Feature {
         let master = p.new_sequence("Master", Default::default(), 1, 1, None);
         let rate = FrameRate::FPS_24;
         let clip = p.make_track_item(cut, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(48)), rate).unwrap();
-        p.sequence_mut(master).unwrap().video_tracks[0].items = vec![clip];
+        p.sequence_mut(master).unwrap().video_tracks[0].items = vec![clip].into();
         let (tmp, folder) = packed(&serde_json::from_slice(&filmcraft_format::encode(&p, false)).unwrap());
         let (session, loaded) = open(&folder);
         assert_eq!(loaded.project, p);

@@ -6,7 +6,10 @@ mod attributes_dialog;
 pub mod audio_fx_editor;
 pub mod caption_export;
 pub mod caption_import;
+pub mod caption_styles;
 pub(crate) mod chooser;
+pub mod claude_effects;
+pub mod claude_transitions;
 pub mod clip_dialogs;
 pub mod clip_mismatch;
 pub mod color_dialogs;
@@ -214,6 +217,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::Script => script::show(app, ui, rect),
         PanelKind::EssentialSound => essential_sound::show(app, ui),
         PanelKind::TextToSpeech => tts::show(app, ui),
+        PanelKind::CaptionStyles => caption_styles::show(app, ui, rect),
+        PanelKind::ClaudeEffects => claude_effects::show(app, ui, rect),
+        PanelKind::ClaudeTransitions => claude_transitions::show(app, ui, rect),
         PanelKind::ProjectNotes => notes::show(app, ui),
         other => {
             let text = tlf!("{panel} — coming in a later milestone", panel = crate::i18n::I18N.t(crate::i18n::lang(), other.title()));

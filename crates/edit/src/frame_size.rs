@@ -80,7 +80,7 @@ mod tests {
         let mut p = Project::new("t");
         let s = p.new_sequence("s", SequenceSettings::default(), 2, 1, None);
         let mut seq = p.sequence(s).unwrap().clone();
-        seq.video_tracks[0].items = items;
+        seq.video_tracks[0].items = items.into();
         seq
     }
 
@@ -102,7 +102,7 @@ mod tests {
             enabled: true,
             link: None,
             group: None,
-            effects: vec![motion],
+            effects: vec![motion].into(),
             markers: vec![],
             gain_db: 0.0,
             frame_hold: None,

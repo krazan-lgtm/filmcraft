@@ -194,11 +194,11 @@ platforms** G4, G9, G17; **performance** G16; **ecosystem** G11; **measurement**
 
 - **Missing:** on-screen transform handles for Motion / Transform in the Program monitor (#639);
   Effect Controls draggable divider, row lines (#640–#643); panel docking
-  rearrangement (#493); filmstrip thumbnails (#614);
+  rearrangement (#493);
   Freeform bins and middle-mouse pan (#579);
   Program monitor Button Editor (+) (#431); keyframe curves for Position (#448); transition
   editing controls (#577: Effect Controls has the transition's own timeline, drag to slide or resize,
-  drag the cut to move it with the transition; the A/B previews with Start / End sliders remain); track renaming (#654); window controls on macOS (#637); UI scale on
+  drag the cut to move it with the transition; the A/B previews with Start / End sliders remain); window controls on macOS (#637); UI scale on
   X11 (#457).
 - **Estimate:** 120–200 h. Doc: [ui-parity.md](ui-parity.md).
 

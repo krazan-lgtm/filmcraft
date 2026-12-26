@@ -302,7 +302,7 @@ mod tests {
         let b = p.make_track_item(layer, TrackKind::Video, rate.tick_of(24), range, rate).unwrap();
         let mut c = p.make_track_item(layer, TrackKind::Video, rate.tick_of(200), range, rate).unwrap();
         c.duration = Tick::ZERO;
-        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![a, b, c];
+        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![a, b, c].into();
         assert!(p.sequence(seq).unwrap().check().is_err(), "the sequence breaks the editor's invariants");
         let loaded = decode(&encode(&p, false)).unwrap_or_else(|e| panic!("a project that opened before is refused: {e}"));
         assert_eq!(loaded.project.sequence(seq).unwrap().video_tracks[0].items.len(), 3);
@@ -448,9 +448,9 @@ mod tests {
         let seq = p.new_sequence("Sequence 01", SequenceSettings::default(), 1, 1, None);
         let graphic = p.add_item("Graphic", filmcraft_project::Label::Rose, ItemKind::Graphic { width: 1920, height: 1080, rate }, None);
         let mut item = p.make_track_item(graphic, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(100)), rate).unwrap();
-        item.effects = vec![new_text_layer("one", Default::default(), 100.0), new_text_layer("two", Default::default(), 100.0)];
+        item.effects = vec![new_text_layer("one", Default::default(), 100.0), new_text_layer("two", Default::default(), 100.0)].into();
         assert!(item.effects.iter().all(|e| filmcraft_project::gtemplate::layer_uid(e) == 0));
-        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![item];
+        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![item].into();
         let loaded = decode(&encode(&p, false)).expect("an old project still opens");
         let item = &loaded.project.sequence(seq).unwrap().video_tracks[0].items[0];
         let uids: Vec<u64> = layer_indices(&item.effects).into_iter().map(|i| filmcraft_project::gtemplate::layer_uid(&item.effects[i])).collect();
@@ -488,7 +488,7 @@ mod tests {
         };
         fx.analysis = Some(analysis.clone());
         item.effects.push(fx);
-        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![item];
+        p.sequence_mut(seq).unwrap().video_tracks[0].items = vec![item].into();
         let bytes = encode(&p, false);
         let loaded = decode(&bytes).expect("a project with an analysis opens");
         assert_eq!(loaded.schema_version, SCHEMA_VERSION);
@@ -612,7 +612,19 @@ mod tests {
             script_tabs: Default::default(),
             open_sequences: vec![seq],
             active_sequence: Some(seq),
-            sequences: [(seq, SequenceView { pps: 80.0, scroll: 1.5, v_scroll: 0.0, a_scroll: 4.0, video_track_h: 60.0, audio_track_h: 56.0 })].into(),
+            sequences: [(
+                seq,
+                SequenceView {
+                    pps: 80.0,
+                    scroll: 1.5,
+                    v_scroll: 0.0,
+                    a_scroll: 4.0,
+                    video_track_h: 60.0,
+                    audio_track_h: 56.0,
+                    track_heights: [(3, 90.0)].into(),
+                },
+            )]
+            .into(),
             playheads: [(seq, filmcraft_time::Tick(3 * filmcraft_time::TICKS_PER_SECOND))].into(),
         };
         for pretty in [true, false] {

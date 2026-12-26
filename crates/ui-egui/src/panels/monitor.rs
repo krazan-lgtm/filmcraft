@@ -205,6 +205,15 @@ struct PicturePass<'a> {
     name: &'a str,
 }
 
+/// A click on the Source picture plays, and stops while it plays, as Space does there.
+fn source_click_plays(app: &mut FilmcraftApp) {
+    let from = (!app.source_playback.clock.playing).then_some(app.session.state.source_playhead);
+    match app.toggle_source_play() {
+        Ok(_) => runtime_mut(app, Which::Source).click_played_from = from,
+        Err(error) => app.ui.status = error,
+    }
+}
+
 fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePass<'_>) {
     let PicturePass { area, which, mv, frame, texture, reference, cinema, name } = picture;
     use craft::behavior::{
@@ -305,7 +314,8 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
     let path = if which == Which::Program && !reference && !cinema && !armed { crate::panels::motion_path::path(app) } else { None };
     let mut hosted = None;
     let mut background = false;
-    let mut source_double_click = false;
+    // A click on the Source picture, and its count.
+    let mut source_click = None;
     let output = canvas
         .show_at(ui, area, |ui, body| {
             if !reference && !cinema && mv.show_guides {
@@ -324,12 +334,19 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
                 if let Some(pass) = tool_pass(&body.env) {
                     if which == Which::Source {
                         use craft::behavior::{PointerButton, PressPhase};
-                        source_double_click = matches!(pass.press.phase, PressPhase::Release { start, click: true, .. }
-                        if start.button == PointerButton::Primary && start.clicks == 2
-                            && pass.space.as_ref().is_some_and(|space| {
-                                let point = space.view.to_doc(start.origin);
-                                point.x >= 0.0 && point.y >= 0.0 && point.x < doc.x1 && point.y < doc.y1
-                            }));
+                        source_click = match pass.press.phase {
+                            PressPhase::Release { start, click: true, .. }
+                                if start.button == PointerButton::Primary
+                                    && app.ui.tool != crate::state::Tool::Hand
+                                    && pass.space.as_ref().is_some_and(|space| {
+                                        let point = space.view.to_doc(start.origin);
+                                        point.x >= 0.0 && point.y >= 0.0 && point.x < doc.x1 && point.y < doc.y1
+                                    }) =>
+                            {
+                                Some(start.clicks)
+                            }
+                            _ => None,
+                        };
                     }
                     if armed {
                         if let Some(tool) = crate::panels::eyedropper::tool(app) {
@@ -421,8 +438,19 @@ fn picture_canvas(app: &mut FilmcraftApp, ui: &mut egui::Ui, picture: PicturePas
             crate::panels::masks::pen_events(app);
             crate::panels::graphics::finish(app);
         }
-        if source_double_click {
-            app.ui.status = name.to_owned();
+        match source_click {
+            Some(1) => source_click_plays(app),
+            Some(2) => {
+                // the first click of the double click started playback: it goes back to that frame
+                if let Some(from) = runtime_mut(app, which).click_played_from.take()
+                    && app.source_playback.clock.playing
+                {
+                    app.stop_source();
+                    app.session.state.source_playhead = from;
+                }
+                app.ui.status = name.to_owned();
+            }
+            _ => {}
         }
         if mv.show_guides && guides != shown_guides {
             for guide in &mut guides {

@@ -29,6 +29,7 @@ pub(crate) mod presets;
 mod preview;
 mod queue;
 mod quick;
+pub(crate) mod replace;
 mod settings;
 
 #[cfg(test)]
@@ -169,11 +170,7 @@ fn output_file_name(ex: &ExportUi) -> String {
     // The user picks the folder in Location; the name must stay one component.
     let name = filmcraft_engine::export_tools::file_safe(&ex.file_name);
     let ext = ex.settings.extension();
-    if std::path::Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
-        name
-    } else {
-        format!("{name}.{ext}")
-    }
+    if std::path::Path::new(&name).extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) { name } else { format!("{name}.{ext}") }
 }
 
 /// Full output path of the current settings.

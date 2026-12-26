@@ -344,9 +344,9 @@ fn timeline_sequence(s: &mut Session, item: ItemId, name: &str, seed: u64, every
             }
             let q = p.sequence_mut(seq).expect("seq");
             if t < video {
-                q.video_tracks[t].items = items;
+                q.video_tracks[t].items = items.into();
             } else {
-                q.audio_tracks[t - video].items = items;
+                q.audio_tracks[t - video].items = items.into();
             }
         }
         st.active_sequence = Some(seq);

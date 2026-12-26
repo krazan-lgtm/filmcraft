@@ -578,7 +578,8 @@ mod tests {
                 to: Some(b),
                 align: Default::default(),
                 reverse,
-            }];
+            }]
+            .into();
             for scale in [1.0, 0.5] {
                 let opts = RenderOptions { scale, ..Default::default() };
                 for f in [20, 24, 27] {
@@ -740,7 +741,8 @@ mod tests {
                 to: ids.get(1).copied(),
                 align: Default::default(),
                 reverse,
-            }];
+            }]
+            .into();
             for f in [20, 24, 27] {
                 let t = rate.tick_of(f);
                 assert!(!filmcraft_render::plan::is_cpu_frame(&p, seq, t, opts, r.caps()), "{id} takes a GPU renderer");
@@ -828,7 +830,8 @@ mod tests {
                 to,
                 align: Default::default(),
                 reverse,
-            }];
+            }]
+            .into();
             let opts = RenderOptions { scale, ..Default::default() };
             for f in [start + 1, start + length / 2, start + length - 1] {
                 let t = rate.tick_of(f);

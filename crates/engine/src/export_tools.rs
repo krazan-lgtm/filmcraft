@@ -33,10 +33,13 @@ use filmcraft_time::{FrameRate, Tick, TimeRange};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+pub use replace::{Replaced, replaced_by_export};
+
 use crate::commands::{CommandSpec, always, bad, bool_p, f64_p, has_seq, str_p, time_p, u64_p};
 use crate::{EngineError, Event, Result, Session};
 
 mod bin;
+mod replace;
 #[cfg(not(target_arch = "wasm32"))]
 mod staging;
 
@@ -637,6 +640,7 @@ pub fn spawn_export(
     if !filmcraft_export::available(format) {
         return Err(EngineError::Other(format!("{} export is not available (no encoder registered)", format.label())));
     }
+    replace::refuse_media([&s.project, &project], &settings)?;
     if s.services.export_in_memory() {
         let services = s.services.clone();
         let exclusive = settings.exclusive_output;
@@ -652,7 +656,7 @@ pub fn spawn_export(
     }
     let exclusive = settings.exclusive_output;
     #[cfg(not(target_arch = "wasm32"))]
-    let mut stage = staging::Stage::prepare(&mut settings).map_err(|e| EngineError::Other(format!("I/O: cannot stage export to {}: {e}", settings.path)))?;
+    let mut stage = staging::Stage::prepare(&mut settings).map_err(EngineError::Other)?;
     let sidecar = write_sidecar(s, &project, seq, &settings)?;
     #[cfg(not(target_arch = "wasm32"))]
     let sidecar = match (stage.as_mut(), sidecar) {
@@ -693,11 +697,7 @@ fn start_export(s: &mut Session, project: Arc<Project>, seq: ItemId, target: Exp
     let id = s.next_job_id();
     let job = crate::Job::new(id, label, kind);
     #[cfg(not(target_arch = "wasm32"))]
-    let job = if target.stage.is_some() {
-        crate::Job { progress: Arc::new(filmcraft_export::Progress::staged()), ..job }
-    } else {
-        job
-    };
+    let job = if target.stage.is_some() { crate::Job { progress: Arc::new(filmcraft_export::Progress::staged()), ..job } } else { job };
     // Export always renders full-resolution media, whatever the proxy toggle says, from its own
     // copies of the files so the monitors keep their decoders.
     let provider = s.media.full_res_provider(project.clone(), s.services.clone()).own_sources().recording();
@@ -1252,6 +1252,7 @@ fn queue_add(s: &mut Session, p: &Value) -> Result<Value> {
             // several ranges of one sequence get numbered names; several sequences their own names
             let suffix = if many && (ranges.len() > 1 || str_p(p, "path").is_some_and(|x| !is_folder(&expand_home(x)))) { Some(n) } else { None };
             st.path = output_path(s, p, seq, &st, suffix);
+            replace::refuse_media([&s.project, &project], &st)?;
             n += 1;
             items.push(PendingExport { sequence: seq, settings: st, source_item: None });
         }

@@ -1735,6 +1735,27 @@ fn waited_quick_export_reports_publish_failure_and_leaves_the_destination_alone(
     assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 1);
 }
 
+/// A movie or sidecar that cannot be replaced is refused before the render, not after it.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn an_unreplaceable_destination_is_refused_before_rendering() {
+    for blocked in ["cut.wav", "cut.srt"] {
+        let dir = Scratch::new("refused-early");
+        let mut s = demo();
+        s.execute("captions.add", json!({"seconds": 0, "durationSeconds": 1.0, "text": "New captions"})).unwrap();
+        std::fs::write(dir.path(blocked), b"previous").unwrap();
+        let mut permissions = std::fs::metadata(dir.path(blocked)).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(dir.path(blocked), permissions).unwrap();
+        let jobs = s.jobs.len();
+        let args = json!({"path": dir.path("cut.wav"), "format": "wav", "captionSidecar": "srt", "startSeconds": 0, "endSeconds": 0.5});
+        let error = s.execute("file.exportMedia", args).unwrap_err();
+        assert!(error.to_string().contains(blocked), "{error}");
+        assert_eq!(s.jobs.len(), jobs, "no job may start for {blocked}");
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 1);
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn a_waited_export_publishes_a_pair_and_reports_only_the_final_names() {

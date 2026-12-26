@@ -70,6 +70,39 @@ pub enum CaptionAnchor {
     Bottom,
 }
 
+/// How a caption follows the words as they are spoken.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CaptionHighlight {
+    /// The words all look the same.
+    #[default]
+    None,
+    /// The spoken word takes the highlight colour.
+    Color,
+    /// The spoken word stands on a box of the highlight colour.
+    Box,
+    /// The words spoken so far keep the highlight colour.
+    Spoken,
+    /// A word appears when it is spoken.
+    Reveal,
+}
+
+impl CaptionHighlight {
+    pub const ALL: [CaptionHighlight; 5] = [Self::None, Self::Color, Self::Box, Self::Spoken, Self::Reveal];
+    /// Name in commands.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Color => "color",
+            Self::Box => "box",
+            Self::Spoken => "spoken",
+            Self::Reveal => "reveal",
+        }
+    }
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|h| h.id() == id)
+    }
+}
+
 /// Track-level caption style (Premiere's caption track style / Essential Graphics text settings).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -96,6 +129,20 @@ pub struct CaptionStyle {
     /// Font style within the family (`Regular`, `Medium`, `SemiBold`, `Bold Italic`…), resolved
     /// like graphic text: the nearest weight when the family has no face of that name.
     pub font_style: String,
+    /// Draw the text in capitals.
+    pub uppercase: bool,
+    pub highlight: CaptionHighlight,
+    /// The highlight's colour, sRGB + alpha.
+    pub highlight_color: [u8; 4],
+    /// Show at most this many words at a time, moving on as they are spoken (0 = the whole caption).
+    pub words_shown: u8,
+    /// Each group of words grows into place.
+    pub pop: bool,
+    /// Softness of the shadow behind the text in pixels at 1080 lines (0 = none).
+    pub shadow: f32,
+    pub shadow_color: [u8; 4],
+    /// Corner radius of the boxes in pixels at 1080 lines.
+    pub corner: f32,
 }
 
 impl Default for CaptionStyle {
@@ -113,6 +160,14 @@ impl Default for CaptionStyle {
             outline: 0.0,
             outline_color: [0, 0, 0, 255],
             font_style: "SemiBold".into(),
+            uppercase: false,
+            highlight: CaptionHighlight::None,
+            highlight_color: [255, 214, 10, 255],
+            words_shown: 0,
+            pop: false,
+            shadow: 0.0,
+            shadow_color: [0, 0, 0, 255],
+            corner: 0.0,
         }
     }
 }
@@ -135,6 +190,10 @@ pub struct Caption {
     /// WebVTT cue settings (`line:90% align:start`…), kept verbatim.
     #[serde(default)]
     pub settings: String,
+    /// When each word of the text starts, from the caption's start, then the duration they were timed for. Empty when
+    /// the words were never timed; ignored once the text or the duration changed ([`Caption::word_starts`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub word_times: Vec<Tick>,
 }
 
 impl Caption {
@@ -147,6 +206,28 @@ impl Caption {
     /// The caption's text with markup removed and entities decoded (what is drawn).
     pub fn plain_lines(&self) -> Vec<String> {
         plain_text(&self.text).lines().map(str::to_string).collect()
+    }
+    /// When each word of the drawn text starts, from the caption's start: as transcribed while those times still fit
+    /// the caption, else shared out by the words' lengths.
+    pub fn word_starts(&self) -> Vec<Tick> {
+        let lengths: Vec<i64> =
+            self.plain_lines().iter().flat_map(|line| line.split_whitespace().map(|w| w.chars().count() as i64 + 2).collect::<Vec<_>>()).collect();
+        if let Some((timed_for, starts)) = self.word_times.split_last()
+            && *timed_for == self.duration
+            && starts.len() == lengths.len()
+        {
+            return starts.to_vec();
+        }
+        let total: i64 = lengths.iter().sum();
+        let mut before = 0;
+        lengths
+            .iter()
+            .map(|length| {
+                let at = (i128::from(self.duration.0) * i128::from(before) / i128::from(total.max(1))) as i64;
+                before += length;
+                Tick(at)
+            })
+            .collect()
     }
 }
 
@@ -168,7 +249,8 @@ pub struct CaptionTrack {
     #[serde(default = "yes")]
     pub sync_lock: bool,
     /// Captions sorted by start, non-overlapping.
-    pub captions: Vec<Caption>,
+    /// Shared like [`TrackItem::effects`](crate::TrackItem::effects).
+    pub captions: crate::Shared<Vec<Caption>>,
     /// WebVTT header blocks (STYLE / REGION / NOTE) kept for round trips.
     #[serde(default)]
     pub vtt_blocks: Vec<String>,
@@ -189,7 +271,7 @@ impl CaptionTrack {
             enabled: true,
             locked: false,
             sync_lock: true,
-            captions: Vec::new(),
+            captions: Vec::new().into(),
             vtt_blocks: Vec::new(),
         }
     }
@@ -344,6 +426,7 @@ mod tests {
                 speaker: None,
                 cue_id: None,
                 settings: String::new(),
+                word_times: Vec::new(),
             });
         }
         assert_eq!(t.caption_at(Tick(120)).unwrap().text, "c1");
@@ -365,6 +448,7 @@ mod tests {
                 speaker: None,
                 cue_id: None,
                 settings: String::new(),
+                word_times: Vec::new(),
             });
         }
         let result = std::panic::catch_unwind(|| track.check());

@@ -66,7 +66,7 @@ fn corrupt_timeline_times_are_rejected_before_end_arithmetic() {
     let range = TimeRange::new(Tick::ZERO, rate.tick_of(24));
     let first = project.make_track_item(media, TrackKind::Video, Tick::ZERO, range, rate).unwrap();
     let second = project.make_track_item(media, TrackKind::Video, rate.tick_of(24), range, rate).unwrap();
-    project.sequence_mut(seq).unwrap().video_tracks[0].items = vec![first, second];
+    project.sequence_mut(seq).unwrap().video_tracks[0].items = vec![first, second].into();
     for start in [Tick(i64::MAX), Tick(i64::MIN), Tick::MAX] {
         project.sequence_mut(seq).unwrap().video_tracks[0].items[0].start = start;
         let result = std::panic::catch_unwind(|| project.sequence(seq).unwrap().check());
@@ -270,6 +270,7 @@ fn caption_tracks_roundtrip() {
         speaker: Some("Ann".into()),
         cue_id: Some("1".into()),
         settings: "line:90%".into(),
+        word_times: Vec::new(),
     });
     p.sequence_mut(seq).unwrap().caption_tracks.push(ct);
     let q = Project::from_json(&p.to_json()).unwrap();
@@ -518,10 +519,11 @@ fn reassigned_sequence_ids_are_all_new_and_its_references_follow_them() {
         speaker: None,
         cue_id: None,
         settings: String::new(),
+        word_times: Vec::new(),
     });
     let seq_marker = marker(p.alloc_id());
     let q = p.sequence_mut(seq).unwrap();
-    q.video_tracks[0].items = v;
+    q.video_tracks[0].items = v.into();
     q.video_tracks[0].transitions.push(transition);
     q.audio_tracks[0].items.push(a);
     q.audio_tracks[0].mixer.sends.push(TrackSend::new(submix.id));
@@ -585,7 +587,7 @@ fn source_items_are_those_an_item_names() {
     let rate = p.sequence(seq).unwrap().settings.frame_rate;
     let used = p.make_track_item(clip, TrackKind::Video, Tick::ZERO, TimeRange::new(Tick::ZERO, rate.tick_of(10)), rate).unwrap();
     let q = p.sequence_mut(seq).unwrap();
-    q.video_tracks[0].items = vec![used];
+    q.video_tracks[0].items = vec![used].into();
     q.merged = Some(MergedClip { video: Some(ItemId(901)), audio: vec![ItemId(902)], ..Default::default() });
     assert_eq!(sources(&p, seq), [clip.0, 901, 902], "one the project doesn't have included");
 }

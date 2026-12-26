@@ -428,7 +428,7 @@ fn cmd_d_on_an_adjustment_layer_fades_its_effects_in_and_out() {
     for edge in ["in", "out"] {
         s.execute("sequence.applyVideoTransition", json!({"clip": layer, "edge": edge, "frames": 24})).unwrap();
     }
-    let transitions: Vec<_> = s.active_sequence().unwrap().video_tracks[2].transitions.clone();
+    let transitions: Vec<_> = s.active_sequence().unwrap().video_tracks[2].transitions.clone().into_inner();
     assert_eq!(transitions.len(), 2, "a dissolve at each end");
     let mean = |s: &Session, t: Tick| {
         let img = s.render_program_at(0.25, t).unwrap();

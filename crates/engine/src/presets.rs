@@ -805,7 +805,7 @@ pub fn instantiate(p: &EffectPreset, target: &TrackItem, size: (u32, u32)) -> Ve
 /// effect's default. A standard effect's points are measured in the clip's `source` picture, an
 /// intrinsic one's in the sequence `frame`. `anchor` stays "auto", centred by the renderer in the
 /// media's real size even when that is not known yet.
-fn resolve_new_points(effects: &mut [EffectInstance], frame: (u32, u32), source: (u32, u32)) {
+pub(crate) fn resolve_new_points(effects: &mut [EffectInstance], frame: (u32, u32), source: (u32, u32)) {
     for e in effects {
         let Some(def) = e.def() else { continue };
         // a point the preset leaves out entirely starts "auto" too, as on a new instance
@@ -911,7 +911,7 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 /// Retrieve the source or sequence dimensions for a clip item.
-fn clip_size(s: &Session, it: &TrackItem) -> (u32, u32) {
+pub(crate) fn clip_size(s: &Session, it: &TrackItem) -> (u32, u32) {
     filmcraft_render::source_size(&s.project, it.item).or_else(|| s.active_sequence().map(|q| (q.settings.width, q.settings.height))).unwrap_or(hd())
 }
 

@@ -39,6 +39,7 @@ pub mod media_browser;
 pub mod media_pool;
 
 use media_pool::OfflineChange;
+pub mod looks;
 #[cfg(not(target_arch = "wasm32"))]
 mod media_queue;
 pub mod media_watch;
@@ -81,6 +82,7 @@ pub mod transcript_cache;
 pub mod transcript_export;
 pub mod transcript_long;
 pub mod transcript_search;
+pub mod transition_templates;
 pub mod trim;
 pub mod voiceover;
 
@@ -1287,7 +1289,7 @@ impl Session {
             script_tabs: self.state.script_tabs.clone().checked(&self.project),
             open_sequences: self.state.open_sequences.iter().copied().filter(is_seq).collect(),
             active_sequence: self.state.active_sequence.filter(is_seq),
-            sequences: self.state.timeline_views.iter().filter(|(id, _)| is_seq(id)).map(|(id, v)| (*id, *v)).collect(),
+            sequences: self.state.timeline_views.iter().filter(|(id, _)| is_seq(id)).map(|(id, v)| (*id, v.clone())).collect(),
             playheads: self.state.playheads.iter().filter(|(id, _)| is_seq(id)).map(|(id, t)| (*id, *t)).collect(),
         }
     }

@@ -62,10 +62,13 @@ pub(super) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         use craft::ui::notices::{NoticeAction, NoticeIcon};
         use craft::ui::primitives::IconSpec;
 
+        // Speech to captions: from the transcript there is, else by transcribing, whose form asks for the language.
+        let from_speech = if app.transcript_cache.content(&app.session).words().is_empty() { "sequence.transcribe" } else { "transcript.createCaptions" };
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         let notice = crate::panels::empty_state(tl!("Create a caption track or import a caption file."))
             .icon(NoticeIcon::Custom(IconSpec::svg(IconId::new("captions"))))
             .title(tl!("Add captions"))
+            .action(NoticeAction::command(from_speech).part("fromSpeech"))
             .action(NoticeAction::command("captions.newTrack").part("newTrack"))
             .action(NoticeAction::command("captions.import").part("import"))
             .automation_key("text.captions");

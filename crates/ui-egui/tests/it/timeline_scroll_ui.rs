@@ -38,7 +38,7 @@ fn none() -> Value {
 #[test]
 fn fit_frames_the_sequence_and_tracks_without_moving_the_playhead_or_editing_media() {
     let mut d = Driver::demo();
-    d.menu("window.workspace.timeline", none());
+    d.menu("window.workspace.timeline");
     let project = d.app().session.project.clone();
     let undo = d.app().session.history.undo.len();
     let playhead = d.app().session.playhead();

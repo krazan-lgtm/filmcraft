@@ -464,6 +464,49 @@ fn export_button_and_quick_export_popup() {
     assert_eq!(d.app().session.export_queue.quick_preset.as_deref(), Some("Match Source – Adaptive Low Bitrate"));
 }
 
+/// Export asks before it replaces a file: Cancel leaves the file, Replace writes it. A free name asks nothing.
+#[test]
+fn export_asks_before_replacing_a_file() {
+    let mut d = Driver::new("replace");
+    d.ok("ui.set", json!({"mode": "export"}));
+    let loc = d.dir.to_string_lossy().to_string();
+    d.ok("ui.set", json!({"export": {"preset": "Waveform Audio 48 kHz 24-bit", "location": loc, "fileName": "taken", "range": "custom", "customStart": 0.0, "customEnd": 0.5}}));
+    d.frames(2);
+    let out = d.path("taken.wav");
+    std::fs::write(&out, b"old").unwrap();
+    d.click("export.button");
+    d.snapshot("export-replace");
+    assert!(d.app().session.jobs.is_empty(), "nothing is written before the answer");
+    d.ok("ui.dialog.confirm", json!({"dialog": "top", "choice": "cancel"}));
+    d.frames(3);
+    assert!(d.app().session.jobs.is_empty());
+    assert_eq!(std::fs::read(&out).unwrap(), b"old");
+    d.click("export.button");
+    d.ok("ui.dialog.confirm", json!({"dialog": "top", "choice": "proceed"}));
+    d.wait_until("the export", |_| std::fs::metadata(&out).is_ok_and(|m| m.len() > 1000));
+}
+
+/// The export of a clip's own sequence, beside the clip, is suggested under the clip's name: the original stays.
+#[test]
+fn export_over_media_of_the_project_is_refused() {
+    let mut d = Driver::new("over-media");
+    let clip = d.path("clip.wav");
+    d.exec("file.exportMedia", json!({"path": clip, "format": "wav", "range": "custom", "startSeconds": 0, "endSeconds": 1, "wait": true}));
+    let before = std::fs::read(&clip).unwrap();
+    let item = d.exec("file.import", json!({"paths": [clip]}))["items"][0].clone();
+    d.exec("file.newSequenceFromClip", json!({"items": [item]}));
+    let jobs = d.app().session.jobs.len();
+    let loc = d.dir.to_string_lossy().to_string();
+    d.ok("ui.set", json!({"mode": "export", "export": {"preset": "Waveform Audio 48 kHz 24-bit", "location": loc}}));
+    d.frames(3);
+    assert_eq!(d.app().ui.export.file_name, "clip.wav", "the suggested name");
+    d.click("export.button");
+    d.ok("ui.dialog.confirm", json!({"dialog": "top", "choice": "cancel"}));
+    d.frames(3);
+    assert_eq!(d.app().session.jobs.len(), jobs);
+    assert_eq!(std::fs::read(&clip).unwrap(), before);
+}
+
 /// A preset favourited after Quick Export was opened and closed is in its list when it opens again, as the popup is
 /// closed both by the app's state and by Escape.
 #[test]

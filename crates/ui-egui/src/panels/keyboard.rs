@@ -47,6 +47,8 @@ pub struct KeysState {
     pub maximized: Option<PanelKind>,
     /// Track heights before Expand / Minimize All Tracks (pressing again restores them).
     pub saved_heights: Option<[f32; 2]>,
+    /// The tracks that had a height of their own then, by track id.
+    pub saved_track_heights: std::collections::BTreeMap<u64, f32>,
 }
 
 macro_rules! uic {
@@ -224,9 +226,10 @@ pub fn route(app: &mut FilmcraftApp, ctx: &egui::Context, id: &str, params: &Val
         "timeline.expandAllTracks" | "timeline.minimizeAllTracks" => Ok(all_heights(app, id == "timeline.expandAllTracks")),
         "timeline.increaseVideoHeight" | "timeline.decreaseVideoHeight" | "timeline.increaseAudioHeight" | "timeline.decreaseAudioHeight" => {
             let d = if id.contains("increase") { HEIGHT_STEP } else { -HEIGHT_STEP };
+            let video = id.contains("Video");
+            let tracks = crate::state::kind_tracks(&app.session, video);
             let tv = &mut app.ui.timeline;
-            let h = if id.contains("Video") { &mut tv.video_track_h } else { &mut tv.audio_track_h };
-            *h = (*h + d).clamp(MIN_TRACK_H, MAX_TRACK_H);
+            tv.grow_kind(video, d, &tracks);
             Ok(json!({"videoTrackHeight": tv.video_track_h, "audioTrackHeight": tv.audio_track_h}))
         }
         "timeline.nextScreen" | "timeline.prevScreen" => screen_page(app, id == "timeline.nextScreen"),
@@ -793,18 +796,18 @@ fn play_range(app: &mut FilmcraftApp, preroll: bool) -> Result<Value, String> {
 fn all_heights(app: &mut FilmcraftApp, expand: bool) -> Value {
     let tv = &mut app.ui.timeline;
     let target = if expand { 120.0 } else { MIN_TRACK_H };
-    let at_target = tv.video_track_h == target && tv.audio_track_h == target;
+    let at_target = tv.video_track_h == target && tv.audio_track_h == target && tv.track_heights.is_empty();
     match (at_target, app.ui.keys.saved_heights) {
         // pressing again restores the heights from before
         (true, Some([v, a])) => {
-            tv.video_track_h = v;
-            tv.audio_track_h = a;
+            tv.set_all_heights(v, a);
+            tv.track_heights = std::mem::take(&mut app.ui.keys.saved_track_heights);
             app.ui.keys.saved_heights = None;
         }
         _ => {
             app.ui.keys.saved_heights = Some([tv.video_track_h, tv.audio_track_h]);
-            tv.video_track_h = target;
-            tv.audio_track_h = target;
+            app.ui.keys.saved_track_heights = std::mem::take(&mut tv.track_heights);
+            tv.set_all_heights(target, target);
         }
     }
     json!({"videoTrackHeight": tv.video_track_h, "audioTrackHeight": tv.audio_track_h})

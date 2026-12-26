@@ -889,7 +889,7 @@ FCM: NON-DROP FRAME
 ";
 
     fn caption(id: u64, start: Tick, duration: Tick) -> Caption {
-        Caption { id: ClipId(id), start, duration, text: "c".into(), speaker: None, cue_id: None, settings: String::new() }
+        Caption { id: ClipId(id), start, duration, text: "c".into(), speaker: None, cue_id: None, settings: String::new(), word_times: Vec::new() }
     }
 
     /// The repairs besides leaving out a clip that starts past the range (the FCPXML integration
@@ -906,7 +906,7 @@ FCM: NON-DROP FRAME
         clips[0].start = Tick(Tick::MAX.0 - room.0);
         clips[1].start = Tick::MAX;
         let mut captions = CaptionTrack::new(TrackId(9_000), "C".into(), CaptionFormat::Subtitle);
-        captions.captions = vec![caption(9_001, Tick(Tick::MAX.0 - room.0), Tick(100)), caption(9_002, Tick(0), Tick(100))];
+        captions.captions = vec![caption(9_001, Tick(Tick::MAX.0 - room.0), Tick(100)), caption(9_002, Tick(0), Tick(100))].into();
         s.caption_tracks.push(captions);
         s.mark_in = Some(Tick(Tick::MIN.0.saturating_sub(1)));
         s.mark_out = Some(Tick(5));

@@ -32,6 +32,9 @@ pub enum PanelKind {
     EssentialGraphics,
     EssentialSound,
     TextToSpeech,
+    CaptionStyles,
+    ClaudeEffects,
+    ClaudeTransitions,
     Properties,
     Text,
     Script,
@@ -46,7 +49,7 @@ pub enum PanelKind {
 }
 
 impl PanelKind {
-    pub const ALL: [PanelKind; 29] = [
+    pub const ALL: [PanelKind; 32] = [
         PanelKind::Project,
         PanelKind::MediaBrowser,
         PanelKind::Libraries,
@@ -68,6 +71,9 @@ impl PanelKind {
         PanelKind::EssentialGraphics,
         PanelKind::EssentialSound,
         PanelKind::TextToSpeech,
+        PanelKind::CaptionStyles,
+        PanelKind::ClaudeEffects,
+        PanelKind::ClaudeTransitions,
         PanelKind::Properties,
         PanelKind::Text,
         PanelKind::Script,
@@ -104,6 +110,9 @@ impl PanelKind {
             PanelKind::EssentialGraphics => "Essential Graphics",
             PanelKind::EssentialSound => "Essential Sound",
             PanelKind::TextToSpeech => "Text to Speech",
+            PanelKind::CaptionStyles => "Claude Caption Styles",
+            PanelKind::ClaudeEffects => "Claude Effects",
+            PanelKind::ClaudeTransitions => "Claude Transitions",
             PanelKind::Properties => "Properties",
             PanelKind::Text => "Text",
             PanelKind::Script => "Script",
@@ -181,20 +190,8 @@ pub fn display_name(name: &str) -> &str {
     filmcraft_engine::shortcuts::panel_label(name)
 }
 
-pub const WORKSPACES: [&str; 12] = [
-    "Editing",
-    "Assembly",
-    "Color",
-    "Effects",
-    "Audio",
-    "Captions and Graphics",
-    "Lined Script",
-    "Vertical",
-    "Learning",
-    "Review",
-    "All Panels",
-    "Timeline",
-];
+pub const WORKSPACES: [&str; 12] =
+    ["Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels", "Timeline"];
 
 /// The user's workspaces file, beside `preferences.json` in the data directory.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
@@ -859,11 +856,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(
                 Ratio(0.29),
                 tabs(&[Project, Source, MediaBrowser, Libraries, Info, Markers, History], 0),
-                hsplit(
-                    Ratio(0.6),
-                    tabs(&[Program], 0),
-                    tabs(&[Properties, EffectControls, Effects, Text, EssentialGraphics, AudioClipMixer, Metadata], 0),
-                ),
+                hsplit(Ratio(0.6), tabs(&[Program], 0), tabs(&[Properties, EffectControls, Effects, Text, EssentialGraphics, AudioClipMixer, Metadata], 0)),
             ),
             bottom_editing(),
         ),

@@ -525,8 +525,8 @@ pub fn caption_blocks(words: &[SeqWord], rules: &CaptionRules, rate: FrameRate) 
     out
 }
 
-/// Caption blocks as captions (ids from `ctx`).
-pub fn blocks_to_captions(blocks: &[CaptionBlock], ctx: &mut EditCtx) -> Vec<Caption> {
+/// Caption blocks as captions (ids from `ctx`), keeping when each of `words`, which the blocks were made from, is said.
+pub fn blocks_to_captions(blocks: &[CaptionBlock], words: &[SeqWord], ctx: &mut EditCtx) -> Vec<Caption> {
     blocks
         .iter()
         .map(|b| Caption {
@@ -537,6 +537,11 @@ pub fn blocks_to_captions(blocks: &[CaptionBlock], ctx: &mut EditCtx) -> Vec<Cap
             speaker: b.speaker.clone(),
             cue_id: None,
             settings: String::new(),
+            word_times: {
+                let duration = b.end - b.start;
+                let said = words.get(b.words.clone()).unwrap_or_default();
+                said.iter().map(|w| (w.start - b.start).clamp(Tick::ZERO, duration)).chain([duration]).collect()
+            },
         })
         .collect()
 }

@@ -50,7 +50,7 @@ impl Fx {
             enabled: true,
             link: None,
             group: None,
-            effects: vec![],
+            effects: vec![].into(),
             markers: vec![],
             gain_db: 0.0,
             frame_hold: None,
@@ -301,6 +301,7 @@ fn ripple_delete_sync_locked_caption_tracks() {
         speaker: None,
         cue_id: None,
         settings: String::new(),
+        word_times: Vec::new(),
     });
     fx.seq.caption_track_mut(c_unsynced).unwrap().captions.push(Caption {
         id: ClipId(50002),
@@ -310,6 +311,7 @@ fn ripple_delete_sync_locked_caption_tracks() {
         speaker: None,
         cue_id: None,
         settings: String::new(),
+        word_times: Vec::new(),
     });
 
     let _v0 = fx.put(v1, 0, 10, 0);
@@ -703,7 +705,8 @@ fn ripple_trim_group_takes_a_split_edit_along() {
         to: Some(sound),
         align: Default::default(),
         reverse: false,
-    }];
+    }]
+    .into();
     let mut n = fx.next;
     ripple_trim_group(&mut fx.seq, &[a], Edge::Out, f(3), &mut Fx::ctx(&mut n)).unwrap();
     assert_eq!(fx.spans(a1), vec![(0, 6), (9, 14)]);
@@ -765,7 +768,7 @@ fn transitions_stay_on_their_cuts() {
         reverse: false,
     };
     let t = fx.seq.track_mut(v1).unwrap();
-    t.transitions = vec![cross(1, 8, Some(a), Some(b)), cross(2, 18, Some(b), Some(c)), cross(3, 26, Some(c), None)];
+    t.transitions = vec![cross(1, 8, Some(a), Some(b)), cross(2, 18, Some(b), Some(c)), cross(3, 26, Some(c), None)].into();
     // every transition is centred on its cut (or ends with the clip it fades out)
     let check = |fx: &Fx, what: &str| {
         let t = fx.seq.track(v1).unwrap();
@@ -809,7 +812,7 @@ fn fades_follow_a_regular_trim() {
         align: Default::default(),
         reverse: false,
     };
-    fx.seq.track_mut(v1).unwrap().transitions = vec![fade(1, 10, None, Some(a)), fade(2, 24, Some(a), None)];
+    fx.seq.track_mut(v1).unwrap().transitions = vec![fade(1, 10, None, Some(a)), fade(2, 24, Some(a), None)].into();
     let spans = |fx: &Fx| fx.seq.track(v1).unwrap().transitions.iter().map(|t| (t.start, t.duration)).collect::<Vec<_>>();
     let mut n = fx.next;
     trim(&mut fx.seq, a, Edge::In, TrimMode::Regular, f(2), &mut Fx::ctx(&mut n)).unwrap();
@@ -837,7 +840,8 @@ fn fades_follow_a_non_ripple_speed_change() {
         to: None,
         align: Default::default(),
         reverse: false,
-    }];
+    }]
+    .into();
     let mut n = fx.next;
     set_speed(&mut fx.seq, a, 2.0, false, false, &mut Fx::ctx(&mut n)).unwrap();
     let tr = &fx.seq.track(v1).unwrap().transitions[0];
@@ -951,7 +955,8 @@ fn a_transition_stays_within_its_clips_after_a_regular_trim_or_speed_change() {
             to: Some(b),
             align: filmcraft_project::TransitionAlign::EndAtCut,
             reverse: false,
-        }];
+        }]
+        .into();
         let mut n = fx.next;
         match case {
             "Out trim of the second clip" => {
@@ -986,7 +991,8 @@ fn a_regular_trim_shortens_a_transition_longer_than_its_clips() {
         to: Some(b),
         align: filmcraft_project::TransitionAlign::StartAtCut,
         reverse: false,
-    }];
+    }]
+    .into();
     let mut n = fx.next;
     trim(&mut fx.seq, b, Edge::Out, TrimMode::Regular, -f(9), &mut Fx::ctx(&mut n)).unwrap();
     assert_eq!(fx.spans(v1), vec![(0, 2), (2, 1)]);
@@ -1021,7 +1027,8 @@ fn orphan_transitions_are_ones_whose_clips_are_gone_or_apart() {
         tr(3, Some(c), None),           // fade out of c: stays
         tr(4, Some(ClipId(999)), None), // its clip is gone: goes
         tr(5, None, None),              // joins nothing: goes
-    ];
+    ]
+    .into();
     remove_orphan_transitions(t);
     assert_eq!(t.transitions.iter().map(|x| x.id.0).collect::<Vec<_>>(), vec![1, 3]);
 }
@@ -1044,7 +1051,7 @@ fn transitions_travel_with_moved_clips() {
         align: Default::default(),
         reverse: false,
     };
-    fx.seq.track_mut(v1).unwrap().transitions = vec![tr(1, 0, None, Some(a)), tr(2, 18, Some(b), Some(c)), tr(3, 26, Some(c), None)];
+    fx.seq.track_mut(v1).unwrap().transitions = vec![tr(1, 0, None, Some(a)), tr(2, 18, Some(b), Some(c)), tr(3, 26, Some(c), None)].into();
     let at = |fx: &Fx, track: TrackId| -> Vec<(u64, i64)> { fx.seq.track(track).unwrap().transitions.iter().map(|t| (t.id.0, R.frame_at(t.start))).collect() };
     let mut n = fx.next;
     // a fade at a clip's edge goes with it, to another track too
@@ -1080,7 +1087,16 @@ fn speed_change_with_ripple_moves_sync_locked_captions() {
         let a = fx.put(v1, 0, 10, 0);
         let later = fx.put(v1, 10, 10, 0);
         let mut tr = CaptionTrack::new(TrackId(900), "c".into(), CaptionFormat::Subtitle);
-        tr.captions.push(Caption { id: ClipId(1), start: f(12), duration: f(2), text: "x".into(), speaker: None, cue_id: None, settings: String::new() });
+        tr.captions.push(Caption {
+            id: ClipId(1),
+            start: f(12),
+            duration: f(2),
+            text: "x".into(),
+            speaker: None,
+            cue_id: None,
+            settings: String::new(),
+            word_times: Vec::new(),
+        });
         fx.seq.caption_tracks.push(tr);
         let mut n = fx.next;
         set_speed(&mut fx.seq, a, speed, false, true, &mut Fx::ctx(&mut n)).unwrap();
@@ -1116,6 +1132,7 @@ fn speed_change_with_ripple_retimes_the_captions_over_the_clip() {
                 speaker: None,
                 cue_id: None,
                 settings: String::new(),
+                word_times: Vec::new(),
             });
         }
         fx.seq.caption_tracks.push(tr);
@@ -1140,7 +1157,16 @@ fn linked_speed_change_retimes_each_caption_with_its_own_clip() {
         let sound = fx.put(a1, 0, 14, 0);
         fx.put(a1, 14, 10, 0);
         let mut tr = CaptionTrack::new(TrackId(900), "c".into(), CaptionFormat::Subtitle);
-        tr.captions.push(Caption { id: ClipId(1), start: f(12), duration: f(2), text: "x".into(), speaker: None, cue_id: None, settings: String::new() });
+        tr.captions.push(Caption {
+            id: ClipId(1),
+            start: f(12),
+            duration: f(2),
+            text: "x".into(),
+            speaker: None,
+            cue_id: None,
+            settings: String::new(),
+            word_times: Vec::new(),
+        });
         fx.seq.caption_tracks.push(tr);
         let group = if order { [sound, a] } else { [a, sound] };
         let mut n = fx.next;
@@ -1168,6 +1194,7 @@ fn linked_speed_change_retimes_each_caption_with_its_own_clip() {
                 speaker: None,
                 cue_id: None,
                 settings: String::new(),
+                word_times: Vec::new(),
             });
         }
         fx.seq.caption_tracks.push(tr);
@@ -1562,7 +1589,8 @@ fn roll_keeps_the_transition_on_its_clips() {
         to: Some(b),
         align: Default::default(),
         reverse: false,
-    }];
+    }]
+    .into();
     let mut n = fx.next;
     // left: the transition reaches the sequence start after 8 frames, not the 9 the clips allow
     assert_eq!(roll(&mut fx.seq, a, b, -f(9), &mut Fx::ctx(&mut n)).unwrap(), -f(8));
@@ -1597,7 +1625,8 @@ fn edits_that_move_a_cut_keep_its_transition_on_its_clips() {
             to: Some(b),
             align: TransitionAlign::EndAtCut,
             reverse: false,
-        }];
+        }]
+        .into();
         let mut n = fx.next;
         if slide_it {
             slide(&mut fx.seq, b, -f(9), &mut Fx::ctx(&mut n)).unwrap();
@@ -1631,7 +1660,8 @@ fn a_ripple_trim_of_the_second_clips_end_keeps_the_transition_within_it() {
         to: Some(b),
         align: TransitionAlign::CenterAtCut,
         reverse: false,
-    }];
+    }]
+    .into();
     let mut n = fx.next;
     trim(&mut fx.seq, b, Edge::Out, TrimMode::Ripple, -f(9), &mut Fx::ctx(&mut n)).unwrap();
     assert_eq!(fx.spans(v1), vec![(0, 10), (10, 1)]);
@@ -1781,6 +1811,7 @@ fn trim_caption_shorter_than_min_duration_does_not_cross_bounds() {
                 speaker: None,
                 cue_id: None,
                 settings: String::new(),
+                word_times: Vec::new(),
             });
         }
         fx.seq.caption_tracks.push(tr);

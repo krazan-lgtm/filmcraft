@@ -191,7 +191,7 @@ fn build_demo(pool: &MediaPool) -> Option<(Project, ItemId)> {
         mk(900_003, "dip_to_black", Some(placed[2].0), Some(placed[3].0), cut(3) - tr_len.mul_ratio(1, 2)),
         mk(900_004, "push", Some(placed[4].0), Some(placed[5].0), cut(5) - tr_len.mul_ratio(1, 2)),
     ];
-    s.video_tracks[0].transitions = trs;
+    s.video_tracks[0].transitions = trs.into();
     s.audio_tracks[0].transitions.push(Transition {
         id: TransitionId(900_010),
         effect: crate::presets::effect_instance("constant_power"),

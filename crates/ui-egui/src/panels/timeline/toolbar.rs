@@ -71,8 +71,7 @@ pub(crate) fn after(app: &mut FilmcraftApp, ui: &Ui, toolbar: &TimelineToolbar, 
         let (height, split) = fit_tracks(seq, rect.bottom() - toolbar.settings.rect.bottom(), &sizes);
         let view = &mut app.ui.timeline;
         view.fit_requested = true;
-        view.video_track_h = height;
-        view.audio_track_h = height;
+        view.set_all_heights(height, height);
         view.split = split;
         view.v_scroll = 0.0;
         view.a_scroll = 0.0;
@@ -165,14 +164,12 @@ pub(crate) fn settings(app: &mut FilmcraftApp, ui: &mut Ui, opener: &Response) {
             // The track-height actions read as plain menu rows, as production's.
             let expand = Button::new(tl!("Expand All Tracks")).variant(Variant::GHOST).automation_key("timeline.settings.expandAll").show(ui);
             if expand.clicks > 0 {
-                app.ui.timeline.video_track_h = sizes.video;
-                app.ui.timeline.audio_track_h = sizes.video;
+                app.ui.timeline.set_all_heights(sizes.video, sizes.video);
                 body.request_close();
             }
             let minimize = Button::new(tl!("Minimize All Tracks")).variant(Variant::GHOST).automation_key("timeline.settings.minimizeAll").show(ui);
             if minimize.clicks > 0 {
-                app.ui.timeline.video_track_h = sizes.least;
-                app.ui.timeline.audio_track_h = sizes.least;
+                app.ui.timeline.set_all_heights(sizes.least, sizes.least);
                 body.request_close();
             }
         });

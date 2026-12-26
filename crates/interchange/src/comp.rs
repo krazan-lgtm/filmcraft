@@ -942,8 +942,8 @@ fn build_track(b: &mut Builder, track: &mut Track, kind: TrackKind, t: &CTrack, 
         });
     }
     clips.retain(|c| c.duration > Tick::ZERO);
-    track.items = clips;
-    track.transitions = transitions;
+    track.items = clips.into();
+    track.transitions = transitions.into();
     track.sort();
 }
 

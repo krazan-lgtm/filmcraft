@@ -37,6 +37,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     uic!("markers.properties", "Marker Properties…", [], None),
     uic!("timeline.linkClip", "Link Clip", [], None),
     uic!("timeline.videoThumbnails", "Show Video Thumbnails", [], None),
+    uic!("timeline.renameTrack", "Rename Track…", [], None),
     uic!("timeline.audioWaveforms", "Show Audio Waveforms", [], None),
     uic!("timeline.videoNames", "Show Video Names", [], None),
     uic!("timeline.audioNames", "Show Audio Names", [], None),
@@ -1292,6 +1293,11 @@ fn route_command(
             filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;
             crate::panels::track_dialogs::open_add(app, ctx);
             return Ok(json!({"dialog": "addTracks"}));
+        }
+        "timeline.renameTrack" => {
+            let track = params.get("track").and_then(Value::as_u64).map(filmcraft_project::TrackId);
+            crate::panels::track_dialogs::open_rename(app, ctx, track)?;
+            return Ok(json!({"dialog": "renameTrack"}));
         }
         "sequence.deleteTracks" if menu && params.as_object().is_none_or(|m| m.is_empty()) => {
             filmcraft_engine::find_command(id).map_or(Ok(()), |c| (c.enabled)(&app.session))?;

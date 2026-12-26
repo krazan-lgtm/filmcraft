@@ -2,7 +2,7 @@ use super::{BTreeMap, Deserialize, ItemId, Serialize, TICKS_PER_SECOND, Tick};
 
 /// How a sequence is shown in the Timeline panel: its zoom, scroll position and track heights.
 /// Each open sequence keeps its own (as Premiere's sequence tabs do).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SequenceView {
     /// Zoom: points per second.
     pub pps: f64,
@@ -15,6 +15,9 @@ pub struct SequenceView {
     pub a_scroll: f32,
     pub video_track_h: f32,
     pub audio_track_h: f32,
+    /// The tracks with a height of their own, by track id. The others have their kind's height above.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub track_heights: BTreeMap<u64, f32>,
 }
 
 impl SequenceView {
@@ -32,6 +35,7 @@ impl SequenceView {
             a_scroll: self.a_scroll.clamp(0.0, 1e6),
             video_track_h: self.video_track_h.clamp(8.0, 600.0),
             audio_track_h: self.audio_track_h.clamp(8.0, 600.0),
+            track_heights: self.track_heights.into_iter().filter(|(_, h)| h.is_finite()).map(|(id, h)| (id, h.clamp(8.0, 600.0))).collect(),
         })
     }
 }

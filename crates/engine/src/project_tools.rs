@@ -1048,10 +1048,7 @@ pub fn scratch_paths(s: &Session) -> Value {
     let project_dir = s.path.as_deref().and_then(|p| std::path::Path::new(p).parent()).map(|d| d.to_string_lossy().to_string());
     let same = |o: &Option<String>| o.clone().or(project_dir.clone()).unwrap_or_else(|| "(data directory until the project is saved)".into());
     let auto_save = match s.path.as_deref() {
-        Some(p) => trusted_scratch(sc.auto_save.as_deref(), Some(p), &s.prefs.auto_save.scratch_folders)
-            .unwrap_or_else(|| filmcraft_format::autosave::auto_save_dir(std::path::Path::new(p)))
-            .to_string_lossy()
-            .to_string(),
+        Some(p) => project_auto_save_dir(&s.project, p, &s.prefs.auto_save.scratch_folders).to_string_lossy().to_string(),
         None => same(&None),
     };
     let scratch = |o: &Option<String>| {

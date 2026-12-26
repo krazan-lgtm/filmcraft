@@ -220,12 +220,17 @@ pub fn preview_image(w: usize, h: usize) -> Image {
 
 /// A preset's thumbnail: the preview picture graded by the preset (Rec. 709).
 pub fn thumbnail(preset: &LumetriPreset, w: usize, h: usize) -> Image {
+    styled(std::slice::from_ref(&preset.instance()), Tick::ZERO, w, h)
+}
+
+/// The preview picture with `effects` on it, as they are `at` after a clip's start (Rec. 709).
+pub fn styled(effects: &[filmcraft_project::EffectInstance], at: Tick, w: usize, h: usize) -> Image {
     let mut img = preview_image(w, h);
     let cx = FxCtx {
-        t: Tick::ZERO,
+        t: at,
         px_scale: w as f32 / 1920.0,
         mask_scale: w as f32 / 1920.0,
-        seconds: 0.0,
+        seconds: at.0 as f64 / filmcraft_time::TICKS_PER_SECOND as f64,
         timecode: "",
         clip_name: "",
         project: None,
@@ -233,8 +238,22 @@ pub fn thumbnail(preset: &LumetriPreset, w: usize, h: usize) -> Image {
         frame_rate: 24.0,
         working: filmcraft_color::WorkingSpace::Rec709,
     };
-    apply(&mut img, &preset.instance(), &cx);
+    for effect in effects {
+        apply(&mut img, effect, &cx);
+    }
     img
+}
+
+/// Transition `effect` at progress `p` from the preview picture to a second one (the first mirrored, in other colours).
+pub fn between(effect: &filmcraft_project::EffectInstance, p: f32, w: usize, h: usize) -> Image {
+    let from = preview_image(w, h);
+    let mut to = from.clone();
+    for (row, source) in to.px.chunks_exact_mut((w * 4).max(4)).zip(from.px.chunks_exact((w * 4).max(4))) {
+        for (pixel, mirrored) in row.as_chunks_mut::<4>().0.iter_mut().zip(source.as_chunks::<4>().0.iter().rev()) {
+            pixel.copy_from_slice(&[mirrored[1], mirrored[2], mirrored[0], mirrored[3]]);
+        }
+    }
+    crate::transitions::apply_scaled(effect, &from, &to, p, w as f32 / 1920.0)
 }
 
 /// A grid of thumbnails (`cols` columns of `w`×`h` cells, 4 px gaps over a dark background), in

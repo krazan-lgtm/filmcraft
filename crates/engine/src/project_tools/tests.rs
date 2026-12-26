@@ -349,7 +349,9 @@ fn media_properties_settings_and_scratch_disks() {
     let r = s.execute("file.projectSettings.scratchDisks", json!({"videoPreviews": scratch, "autoSave": scratch})).unwrap();
     assert_eq!(crate::project_tools::previews_dir(&s).unwrap(), dir.join("scratch").join("Show"));
     assert_eq!(r["videoPreviews"]["path"], dir.join("scratch").join("Show").to_string_lossy().as_ref());
-    assert_eq!(r["autoSave"]["path"], scratch);
+    // like the previews, auto-saves use this project's own folder in there, which is the one named
+    assert_eq!(r["autoSave"]["path"], s.execute("file.listAutoSaves", json!({})).unwrap()["dir"]);
+    assert!(std::path::Path::new(r["autoSave"]["path"].as_str().unwrap()).starts_with(&scratch));
     assert_eq!(s.previews.dir(), Some(dir.join("scratch").join("Show")));
     s.execute("file.projectSettings.scratchDisks", json!({"videoPreviews": null})).unwrap();
     assert!(s.project.settings.scratch.video_previews.is_none());

@@ -1,4 +1,4 @@
-//! Hosted forms for adding and deleting sequence tracks.
+//! Hosted forms for adding, deleting and renaming sequence tracks.
 
 use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
@@ -56,6 +56,52 @@ impl FormOwner for DeleteTracks {
             Err(error) => Accepted::Refused(error.to_string()),
         }
     }
+}
+
+/// The Rename Track form of `track`.
+struct RenameTrack {
+    sequence: filmcraft_engine::project::ItemId,
+    track: filmcraft_engine::project::TrackId,
+}
+
+impl FormOwner for RenameTrack {
+    fn accept(&mut self, app: &mut FilmcraftApp, _: &egui::Context, result: &ParamResult) -> Accepted {
+        let session = &app.session;
+        let track = session.active_sequence().filter(|_| session.state.active_sequence == Some(self.sequence)).and_then(|seq| seq.track(self.track));
+        let Some(track) = track else {
+            return Accepted::Refused(tl!("This track is not in the active sequence any more.").into());
+        };
+        let name = result.fields.text("name").unwrap_or_default().trim();
+        // OK on an unchanged name leaves the project and its undo steps alone.
+        if track.name == name {
+            return Accepted::Close;
+        }
+        match app.session.execute("timeline.setTrack", json!({"track": self.track.0, "name": name})) {
+            Ok(_) => Accepted::Close,
+            Err(error) => Accepted::Refused(error.to_string()),
+        }
+    }
+}
+
+/// Open the Rename Track form for a video or audio track of the active sequence. An empty name goes back to
+/// the track's number alone (V1, A1), which the header always shows.
+pub(crate) fn open_rename(app: &mut FilmcraftApp, ctx: &egui::Context, track: Option<filmcraft_engine::project::TrackId>) -> Result<(), String> {
+    let found = track.and_then(|id| {
+        let seq = app.session.active_sequence()?;
+        Some((app.session.state.active_sequence?, id, seq.track(id)?.name.clone(), super::timeline::model::track_label(seq, id)?))
+    });
+    let Some((sequence, track, name, number)) = found else { return Err(tl!("Choose a video or audio track to rename").into()) };
+    let mut fields = DialogFields::new();
+    fields.set("name", name);
+    let label = tlf!("Name of track {number}:", number);
+    let form = HostedParamDialog::command(ctx, "renameTrack", fields, move |fields| {
+        let params = vec![Param::new("name", label.clone(), ParamKind::text("")).select_on_focus()];
+        ParamDialog::command("renameTrack", tl!("Rename Track"), params)
+            .values(Bind::bound(fields))
+            .opens_on_field(true)
+            .shaped(command_forms::width(craft::ui::contract::LeastWidth::Points(304)))
+    });
+    command_forms::open(app, ctx, form, Box::new(RenameTrack { sequence, track })).map(|_| ())
 }
 
 /// Open the Add Tracks form for the active sequence.

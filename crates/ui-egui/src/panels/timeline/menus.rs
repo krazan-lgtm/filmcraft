@@ -508,6 +508,8 @@ fn track_menu(app: &FilmcraftApp, track: Option<TrackId>) -> Vec<Node> {
         nodes.push(item("deleteTracks", "Delete Tracks…", "sequence.deleteTracks", json!({})));
         return nodes;
     };
+    let rename = Item::new(CommandRef::with_params("timeline.renameTrack", json!({"track": id.0})), tl!("Rename Track…").to_string())
+        .key(format!("timeline.track.{label}.menu.renameTrack"));
     let after = if *video { json!({"video": 1, "audio": 0, "videoAfter": label}) } else { json!({"video": 0, "audio": 1, "audioAfter": label}) };
     let mut add = vec![item("addTrack", "Add Track", "sequence.addTracks", after)];
     dialogs(&mut add);
@@ -515,7 +517,7 @@ fn track_menu(app: &FilmcraftApp, track: Option<TrackId>) -> Vec<Node> {
         item("deleteTrack", "Delete Track", "sequence.deleteTrack", json!({"track": id.0})),
         item("deleteTracks", "Delete Tracks…", "sequence.deleteTracks", json!({})),
     ];
-    separated(vec![add, delete])
+    separated(vec![vec![Node::from(rename)], add, delete])
 }
 
 /// The menu of a caption track's header: delete this track, or every empty caption track (greyed out while none is

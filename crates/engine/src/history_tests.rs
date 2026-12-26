@@ -182,3 +182,49 @@ fn history_commands_ignore_unexpected_parameters() {
         assert_eq!(s.execute("history.list", json!({})).unwrap(), json!({"undo": [], "redo": []}), "{p}");
     }
 }
+
+/// A cut where no clip lies under the blade is no edit: it leaves no undo step, and keeps what could be redone.
+#[test]
+fn a_razor_that_cuts_nothing_leaves_history_alone() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    let steps = |s: &Session| (s.history.undo.len(), s.history.redo.len());
+    s.execute("timeline.razor", json!({"frame": 30})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    let before = steps(&s);
+    assert_eq!(s.execute("timeline.razor", json!({"time": -5})).unwrap()["cuts"], 0);
+    let edge = s.active_sequence().unwrap().video_tracks[0].items[1].clone();
+    assert_eq!(s.execute("timeline.razor", json!({"time": edge.start.0, "clip": edge.id.0})).unwrap()["cuts"], 0);
+    assert_eq!(steps(&s), before);
+    assert!(s.execute("timeline.razor", json!({"frame": 30})).unwrap()["cuts"].as_u64().unwrap() > 0);
+    assert_eq!(steps(&s).0, before.0 + 1);
+}
+
+/// Undo keeps the project from before each edit. What the edit did not write to is one allocation in both: on a long
+/// timeline, 200 whole copies would not fit in memory.
+#[test]
+fn undo_shares_what_an_edit_left_alone() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    s.execute("captions.newTrack", json!({})).unwrap();
+    s.execute("captions.add", json!({"text": "one"})).unwrap();
+    let before = s.active_sequence().unwrap().clone();
+    s.execute("markers.add", json!({"seconds": 1})).unwrap();
+    let after = s.active_sequence().unwrap().clone();
+    for (old, new) in before.all_tracks().zip(after.all_tracks()) {
+        assert!(old.items.same(&new.items) && old.transitions.same(&new.transitions), "{}", old.name);
+    }
+    assert!(before.caption_tracks[0].captions.same(&after.caption_tracks[0].captions));
+
+    let clip = after.video_tracks[0].items[1].id;
+    s.execute("effects.apply", json!({"clips": [clip.0], "effect": "gaussian_blur"})).unwrap();
+    let edited = s.active_sequence().unwrap().clone();
+    assert!(after.audio_tracks[0].items.same(&edited.audio_tracks[0].items));
+    for (old, new) in after.video_tracks[0].items.iter().zip(&edited.video_tracks[0].items) {
+        assert_eq!(old.effects.same(&new.effects), old.id != clip, "{}", old.name);
+    }
+    // and an old copy is never changed by a later edit
+    assert_ne!(after, edited);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(*s.active_sequence().unwrap(), after);
+}

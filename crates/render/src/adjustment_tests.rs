@@ -569,7 +569,8 @@ fn a_push_under_an_adjustment_layer_plans_the_push_then_the_adjustment() {
             to: Some(b),
             align: Default::default(),
             reverse,
-        }];
+        }]
+        .into();
         for scale in [1.0, 0.5] {
             let opts = RenderOptions { scale, ..Default::default() };
             for f in [20, 24, 27] {

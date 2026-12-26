@@ -390,7 +390,7 @@ impl ct::TimelineModel for SequenceModel<'_> {
                         id: row.id,
                         kind,
                         name: &row.name,
-                        height: Some(if video { tv.video_track_h } else { tv.audio_track_h }),
+                        height: Some(tv.track_height(pid.0, video)),
                         depth: 0,
                         label: tr.label.map(marker_color),
                         locked: Some(tr.locked),
@@ -653,7 +653,7 @@ mod tests {
             enabled: true,
             link: None,
             group: None,
-            effects: Vec::new(),
+            effects: Vec::new().into(),
             markers: Vec::new(),
             gain_db: 0.0,
             frame_hold: None,
@@ -715,7 +715,7 @@ mod tests {
             let mut it = clip(1.0, false);
             it.id = ClipId(10_000 + n);
             it.start = Tick(n as i64 * 4000);
-            it.effects = filmcraft_project::effect::intrinsic_audio();
+            it.effects = filmcraft_project::effect::intrinsic_audio().into();
             track.items.push(it);
         }
         let mut app = FilmcraftApp::new(s, &egui::Context::default());

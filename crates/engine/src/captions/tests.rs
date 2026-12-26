@@ -944,3 +944,30 @@ fn caption_sidecar_reports_what_the_file_could_not_hold() {
     let v = export(&mut s, "srt");
     assert_eq!(v["captionSidecar"]["warnings"], json!([]), "SubRip holds the text as it is: {v}");
 }
+
+/// Every template applies in one undo step and fits the frame: on an upright one the text is smaller by the frame's height
+/// and stands higher.
+#[test]
+fn templates_fit_the_sequence_frame() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    let track = s.execute("captions.newTrack", json!({})).unwrap()["track"].clone();
+    let style = |s: &mut Session, template: &str| {
+        s.execute("captions.applyTemplate", json!({"track": track, "template": template})).unwrap();
+        s.active_sequence().unwrap().caption_tracks[0].style.clone()
+    };
+    let before = s.active_sequence().unwrap().caption_tracks[0].style.clone();
+    let wide: Vec<_> = filmcraft_captions::templates::TEMPLATES.iter().map(|t| style(&mut s, t.id)).collect();
+    s.execute("captions.setStyle", json!({"track": track, "wordsShown": 2, "highlight": "box"})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().caption_tracks[0].style.words_shown, 2);
+    assert!(s.execute("captions.applyTemplate", json!({"track": track, "template": "nope"})).is_err());
+    for _ in 0..=wide.len() {
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+    assert_eq!(s.active_sequence().unwrap().caption_tracks[0].style, before);
+    s.execute("sequence.settings", json!({"width": 1080, "height": 1920})).unwrap();
+    for (template, wide) in filmcraft_captions::templates::TEMPLATES.iter().zip(wide) {
+        let upright = style(&mut s, template.id);
+        assert!(upright.size < wide.size && upright.margin > wide.margin, "{}", template.id);
+    }
+}

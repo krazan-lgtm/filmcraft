@@ -84,7 +84,9 @@ pub struct TrackItem {
     pub link: Option<u64>,
     #[serde(default)]
     pub group: Option<u64>,
-    pub effects: Vec<EffectInstance>,
+    /// Shared by the copies of the project that Undo keeps, until one changes them ([`Shared`](crate::Shared)): on a long
+    /// timeline they are most of what a copy would hold.
+    pub effects: crate::Shared<Vec<EffectInstance>>,
     #[serde(default)]
     pub markers: Vec<Marker>,
     /// Clip gain in dB (Audio Gain dialog), separate from the Volume effect.
@@ -300,8 +302,9 @@ pub struct Track {
     pub id: TrackId,
     pub kind: TrackKind,
     pub name: String,
-    pub items: Vec<TrackItem>,
-    pub transitions: Vec<Transition>,
+    /// The clips and transitions, shared like [`TrackItem::effects`].
+    pub items: crate::Shared<Vec<TrackItem>>,
+    pub transitions: crate::Shared<Vec<Transition>>,
     pub locked: bool,
     pub sync_lock: bool,
     /// Video: eye (output) toggle. Audio: not muted.
@@ -330,8 +333,8 @@ impl Track {
             id,
             kind,
             name,
-            items: Vec::new(),
-            transitions: Vec::new(),
+            items: Vec::new().into(),
+            transitions: Vec::new().into(),
             locked: false,
             sync_lock: true,
             enabled: true,

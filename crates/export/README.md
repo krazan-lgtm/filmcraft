@@ -25,6 +25,10 @@ temporary folder next to the destination. Direct, quick and ordinary queued expo
 only after a successful encode. A successful export still replaces the selected file.
 Existing outputs require enough free space for the old and new versions to coexist.
 
+A destination that cannot be replaced (a folder, a link, a read-only file or, on Windows, a
+file another program holds open) is refused before rendering starts. If it becomes unusable
+during the render, the finished files stay in the temporary folder and the error names them.
+
 Cancellation before publication or an encoding failure leaves the previous files alone.
 Publication replaces captions first and restores them if the media rename fails. If restoration
 also fails, the error identifies the recovery folder. A power loss between the two renames can
@@ -126,3 +130,7 @@ previews, proxies, scene detection): they name no encoder and leave the encoder 
 that an empty `Report` serialises without the fields, and that `note_hw_encode_declined_by` / `take_hw_encode_decline` belong to one export and
 that a later decline replaces an earlier one.
 
+
+An export never writes over a file the project uses, an original or a proxy: every command that starts or queues one
+refuses, under any spelling of the path (`crates/engine/src/export_tools/replace.rs`). Export mode and Quick Export ask before they
+replace any other file. Commands that are given a `path` (agents, the CLI) replace such a file without asking.

@@ -147,6 +147,10 @@ impl CaptionStyleLibrary {
     }
 }
 
+/// Largest shadow and corner radius of a caption style, in pixels at 1080 lines.
+const MAX_SHADOW: f32 = 60.0;
+const MAX_CORNER: f32 = 100.0;
+
 /// Normalize preset names with the same Unicode case-folding rule for saves and file validation.
 fn style_preset_name_key(name: &str) -> String {
     name.trim().to_lowercase()
@@ -159,6 +163,8 @@ fn normalize_style(mut style: CaptionStyle) -> Option<CaptionStyle> {
         || !style.margin.is_finite()
         || !style.line_spacing.is_finite()
         || !style.outline.is_finite()
+        || !style.shadow.is_finite()
+        || !style.corner.is_finite()
     {
         return None;
     }
@@ -166,6 +172,8 @@ fn normalize_style(mut style: CaptionStyle) -> Option<CaptionStyle> {
     style.margin = style.margin.clamp(0.0, 0.45);
     style.line_spacing = style.line_spacing.clamp(0.8, 4.0);
     style.outline = style.outline.clamp(0.0, 40.0);
+    style.shadow = style.shadow.clamp(0.0, MAX_SHADOW);
+    style.corner = style.corner.clamp(0.0, MAX_CORNER);
     Some(style)
 }
 
@@ -451,7 +459,9 @@ fn track_json(s: &Session, t: &CaptionTrack, index: usize) -> Value {
             "background": t.style.background, "backgroundColor": hex(t.style.background_color),
             "align": format!("{:?}", t.style.align).to_lowercase(), "anchor": format!("{:?}", t.style.anchor).to_lowercase(),
             "margin": t.style.margin, "lineSpacing": t.style.line_spacing, "outline": t.style.outline, "outlineColor": hex(t.style.outline_color),
-            "fontStyle": t.style.font_style,
+            "fontStyle": t.style.font_style, "uppercase": t.style.uppercase,
+            "highlight": t.style.highlight.id(), "highlightColor": hex(t.style.highlight_color), "wordsShown": t.style.words_shown, "pop": t.style.pop,
+            "shadow": t.style.shadow, "shadowColor": hex(t.style.shadow_color), "corner": t.style.corner,
         },
         "captions": t.captions.iter().map(|c| caption_json(s, c)).collect::<Vec<_>>(),
     })
@@ -623,7 +633,7 @@ pub fn commands() -> Vec<CommandSpec> {
             "Caption Track Style",
             &[],
             None,
-            r##"{"track":id|"C1","font":str?,"fontStyle":str="SemiBold" (Regular, Medium, Bold…)?,"size":f32?,"color":"#rrggbb[aa]"?,"background":bool?,"backgroundColor":"#rrggbbaa"?,"align":"left|center|right"?,"anchor":"top|middle|bottom"?,"margin":0..0.45 (fraction of frame height)?,"lineSpacing":f32?,"outline":f32?,"outlineColor":str?,"reset":bool?}"##,
+            r##"{"track":id|"C1","font":str?,"fontStyle":str="SemiBold" (Regular, Medium, Bold…)?,"size":f32?,"color":"#rrggbb[aa]"?,"background":bool?,"backgroundColor":"#rrggbbaa"?,"align":"left|center|right"?,"anchor":"top|middle|bottom"?,"margin":0..0.45 (fraction of frame height)?,"lineSpacing":f32?,"outline":f32?,"outlineColor":str?,"uppercase":bool?,"highlight":"none|color|box|spoken|reveal" (the spoken word)?,"highlightColor":"#rrggbbaa"?,"wordsShown":0..20 (words at a time, 0 = all)?,"pop":bool?,"shadow":f32?,"shadowColor":str?,"corner":f32 (box corners)?,"reset":bool?}"##,
             has_caption_track,
             |s, p| {
                 let tid = track_param(s, p).ok_or_else(|| {
@@ -673,6 +683,31 @@ pub fn commands() -> Vec<CommandSpec> {
                     if let Some(v) = f64_p(&p, "lineSpacing") {
                         y.line_spacing = (v as f32).clamp(0.8, 4.0);
                     }
+                    if let Some(b) = bool_p(&p, "uppercase") {
+                        y.uppercase = b;
+                    }
+                    if let Some(id) = str_p(&p, "highlight") {
+                        y.highlight =
+                            filmcraft_project::CaptionHighlight::from_id(id).ok_or_else(|| bad("captions.setStyle", format!("unknown highlight `{id}`")))?;
+                    }
+                    if let Some(c) = p.get("highlightColor").and_then(parse_color) {
+                        y.highlight_color = c;
+                    }
+                    if let Some(n) = p.get("wordsShown").and_then(Value::as_u64) {
+                        y.words_shown = n.min(20) as u8;
+                    }
+                    if let Some(b) = bool_p(&p, "pop") {
+                        y.pop = b;
+                    }
+                    if let Some(v) = f64_p(&p, "shadow") {
+                        y.shadow = (v as f32).clamp(0.0, MAX_SHADOW);
+                    }
+                    if let Some(c) = p.get("shadowColor").and_then(parse_color) {
+                        y.shadow_color = c;
+                    }
+                    if let Some(v) = f64_p(&p, "corner") {
+                        y.corner = (v as f32).clamp(0.0, MAX_CORNER);
+                    }
                     match str_p(&p, "align") {
                         Some("left") => y.align = CaptionAlign::Left,
                         Some("right") => y.align = CaptionAlign::Right,
@@ -690,6 +725,25 @@ pub fn commands() -> Vec<CommandSpec> {
                     Ok(())
                 })?;
                 Ok(Value::Null)
+            },
+        ),
+        spec(
+            "captions.applyTemplate",
+            "Apply Caption Template",
+            &[],
+            None,
+            r#"{"track":id|"C1"?,"template":"cleanBox|boldOutline|wordColor|wordBox|karaoke|oneWord|punch|cinema|neon|typewriter"}"#,
+            has_caption_track,
+            |s, p| {
+                let tid = track_param(s, p).ok_or_else(|| bad("captions.applyTemplate", "no such caption track"))?;
+                let id = str_p(p, "template").unwrap_or_default();
+                let template = filmcraft_captions::templates::find(id).ok_or_else(|| bad("captions.applyTemplate", format!("unknown template `{id}`")))?;
+                s.edit_sequence("Apply Caption Template", |q, _, _| {
+                    let style = template.style(q.settings.width, q.settings.height);
+                    q.caption_track_mut(tid).ok_or_else(|| bad("captions.applyTemplate", "no such caption track"))?.style = style;
+                    Ok(())
+                })?;
+                Ok(json!({"track": tid.0, "template": template.id}))
             },
         ),
         spec("captions.copyStyle", "Copy Caption Track Style", &[], None, r#"{"track":id|"C1"?}"#, has_caption_track, |s, p| {

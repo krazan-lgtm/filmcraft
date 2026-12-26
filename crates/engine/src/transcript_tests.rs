@@ -949,3 +949,28 @@ impl MediaSource for UnsupportedVideoWithAudio {
         self.inner.audio(start, frames, sample_rate)
     }
 }
+
+/// `captions` puts the words on a caption track of the sequence as soon as they are stored, in its own undo step, also
+/// when the transcription runs in the background; without it no track is made.
+#[test]
+fn a_transcription_can_add_its_captions_to_the_sequence() {
+    for wait in [true, false] {
+        let (mut s, item, _) = session();
+        s.execute("transcript.generate", json!({"items": [item.0]})).unwrap();
+        assert!(s.active_sequence().unwrap().caption_tracks.is_empty());
+        s.execute("transcript.delete", json!({})).unwrap();
+        s.execute("sequence.transcribe", json!({"captions": true, "wait": wait})).unwrap();
+        for _ in 0..400 {
+            if crate::transcript::running_job(&s).is_none() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            crate::transcript::poll(&mut s);
+        }
+        let track = &s.active_sequence().unwrap().caption_tracks[0];
+        assert!(track.captions.iter().any(|caption| caption.text.contains("world")), "wait {wait}: {:?}", track.captions);
+        s.execute("edit.undo", json!({})).unwrap();
+        assert!(s.active_sequence().unwrap().caption_tracks.is_empty());
+        assert!(!s.project.transcripts.is_empty(), "undoing the captions keeps the transcript");
+    }
+}

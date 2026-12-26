@@ -58,7 +58,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             "Transcribe Sequence…",
             &["Sequence"],
             None,
-            r#"{"track":"mix"|"A1"|id?,"language":"en|auto"?,"diarize":bool?,"maxSpeakers":n?,"model":str?,"mode":"auto|whole|segmented"?,"partSeconds":0|600?,"wait":bool=true}"#,
+            r#"{"track":"mix"|"A1"|id?,"language":"en|auto"?,"diarize":bool?,"maxSpeakers":n?,"model":str?,"mode":"auto|whole|segmented"?,"partSeconds":0|600?,"captions":bool=false,"wait":bool=true}"#,
             can_transcribe_sequence,
             transcribe,
         ),
@@ -311,7 +311,7 @@ pub(crate) fn transcribe_params(s: &Session, p: &Value) -> Result<Value> {
         return Err(EngineError::Other("there are no audio clips to transcribe".into()));
     }
     let mut params = json!({"items": items});
-    for k in ["language", "diarize", "maxSpeakers", "model", "mode", "partSeconds", "wait"] {
+    for k in ["language", "diarize", "maxSpeakers", "model", "mode", "partSeconds", "captions", "wait"] {
         if let Some(v) = p.get(k) {
             params[k] = v.clone();
         }

@@ -13,10 +13,25 @@ version 2; version 1 projects open with no caption tracks).
   nearest weight when the family has no face of that name), font size (pixels at 1080 lines, scaled to the frame), text colour, background box and its colour,
   outline width and colour, alignment (left/centre/right), position (top/middle/bottom) and
   margin (a fraction of the frame height, default 0.08; `captions.setStyle` clamps it to 0–0.45),
-  line spacing.
+  line spacing, all capitals, a shadow (blur and colour), rounded box corners, and how the style
+  follows the speech: the **spoken word** (`highlight`: `none`, `color`, `box` for a box under it,
+  `spoken` for the words said so far, `reveal` for words that appear as they are said) with its colour, how many
+  words show at a time (`wordsShown`, 0 for the whole caption; a sentence end closes a group early)
+  and whether each group pops in (`pop`).
 - **Caption**: in/out in exact `Tick`s, text (lines separated by `\n`; `<i>`, `<b>`, `<u>` kept
   as written), optional speaker, and the WebVTT cue id and cue settings, kept for round trips.
   Captions on a track never overlap.
+  Captions made from a transcript also keep when each word starts (`word_times`). When the text or the
+  length changed since, or the caption came from a file, the words share the caption's time by their length.
+  A FilmCraft without these fields opens the project, draws the captions still, and drops them when it saves.
+
+## Claude Caption Styles panel
+
+**Window ▸ Claude Caption Styles** shows ten ready-made styles; a click gives one to the caption track, in one
+undo step, and the controls below change it: size, position, spoken word, words at a time, colours, outline,
+shadow, box. A style fits the frame: on square and upright sequences the text is smaller by the frame's height
+and stands higher. **Open in Its Own Window** floats the panel in a window that can go to another screen; its tab
+can be dragged out too. With no caption track the panel offers to make captions from the speech or import a file.
 
 ## Files
 
@@ -84,7 +99,8 @@ Details of each format and the SCC encoder are in craft-libs' [`crates/captions/
 | `edit.copy` / `edit.cut` / `edit.paste` / `edit.pasteInsert` | ⌘C / ⌘X / ⌘V / ⇧⌘V with only captions selected | captions paste at the playhead on the tracks they came from, overwriting (Paste Insert pushes later captions on); Paste places whichever of clips or captions was copied last |
 | `captions.select`, `captions.goTo` | click / number button | `captions`, `add` / `caption` |
 | `captions.setTrack` | caption track header (eye, lock) | `track`, `name`, `format`, `language`, `enabled`, `locked`, `syncLock` |
-| `captions.setStyle` | Text panel style strip | `track`, `font`, `fontStyle`, `size`, `color`, `background`, `backgroundColor`, `outline`, `outlineColor`, `align`, `anchor`, `margin`, `lineSpacing`, `reset` |
+| `captions.setStyle` | Text panel style strip | `track`, `font`, `fontStyle`, `size`, `color`, `background`, `backgroundColor`, `outline`, `outlineColor`, `align`, `anchor`, `margin`, `lineSpacing`, `uppercase`, `highlight`, `highlightColor`, `wordsShown`, `pop`, `shadow`, `shadowColor`, `corner`, `reset` |
+| `captions.applyTemplate` | Claude Caption Styles panel | `track`, `template` (`cleanBox`, `boldOutline`, `wordColor`, `wordBox`, `karaoke`, `oneWord`, `punch`, `cinema`, `neon`, `typewriter`) |
 | `captions.deleteTrack` | | `track` |
 | `captions.import` / `captions.export` | File ▸ Export ▸ Captions… | `path`; import: `name`, `language` (default: the file's TTML `xml:lang`, else `en`); export: `format`, `track`, `dropFrame`, `everyFrame` (MCC). TTML and DFXP exports write the track's language as `xml:lang` |
 | `captions.list` | (query) | `track` — tracks, styles and captions with timecodes (a `track` that names no caption track is an error) |
