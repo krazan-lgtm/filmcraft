@@ -5,7 +5,7 @@ use craft::ui::notices::NoticeCenter;
 use craft::ui::popover::DropVeil;
 use craft::ui::runtime::env::WindowKey;
 use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::shell::{AppShell, ScreenMode};
+use craft::ui::shell::{AppShell, ScreenMode, Slot};
 
 use super::{FilmcraftApp, Tick, header, panels, state, updates_ui};
 use crate::i18n::{I18N, lang};
@@ -89,12 +89,25 @@ impl FilmcraftApp {
         let screen = if self.ui.fullscreen_program { ScreenMode::FullScreen } else { ScreenMode::Standard };
         let title = self.document_title();
         let show_header = self.ui.show_header;
+        // macOS shows the menus in the system's menu bar, so the header has one row there
+        let menus_row = self.ui.show_menu_bar && !cfg!(target_os = "macos");
 
         panels::audio_fx_editor::sync(self, &ctx);
         let shown = AppShell::new(WindowKey::main())
             .screen_mode(Bind::given(screen))
             .window_title(title)
-            .title_bar_if(show_header, |_: &FilmcraftApp| None, |ui, cx: &mut BodyCx<'_>, app: &mut FilmcraftApp| header::show(app, ui, cx))
+            .title_bar_if(
+                show_header,
+                |_: &FilmcraftApp| None,
+                |ui, _: &mut BodyCx<'_>, app: &mut FilmcraftApp| {
+                    if menus_row { header::menus(app, ui) } else { header::show(app, ui, false) }
+                },
+            )
+            .top(
+                Slot::new("pages").visible(show_header && menus_row).reveal_if(show_header && menus_row),
+                |_: &FilmcraftApp| None,
+                |ui, _: &mut BodyCx<'_>, app: &mut FilmcraftApp| header::show(app, ui, true),
+            )
             .status(
                 show_status_bar,
                 |_: &FilmcraftApp| None,

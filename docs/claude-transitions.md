@@ -1,6 +1,6 @@
 # Claude Transitions
 
-**Window ▸ Claude Transitions** shows ten ready-made transitions: Soft Fade, Black Fade, White Flash, Whip Pan, Zoom Through,
+**Window ▸ Claude ▸ Claude Transitions** shows ten ready-made transitions: Soft Fade, Black Fade, White Flash, Whip Pan, Zoom Through,
 Spin Round, Glitch Cut, Slide Push, Blur Melt and Light Burn. One click puts one on a cut, the point where one clip touches the next.
 **Open in Its Own Window** floats the panel in a window that can go to another screen.
 
@@ -21,3 +21,7 @@ A clip with no spare media past the cut holds its last or first frame during the
 | `transitions.clear` | `all` |
 
 Code: `crates/engine/src/transition_templates.rs`, `crates/ui-egui/src/panels/claude_transitions.rs`. The settings are our own.
+
+A transition can also be dragged from the panel onto a clip in the Timeline: it goes to the nearer cut of that clip
+(`transitions.applyTemplate` with `from`, the clip before the cut). **Prepare for Smooth Playback** renders the frames of the
+transition ahead, with its progress.

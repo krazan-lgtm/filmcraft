@@ -130,7 +130,7 @@ fn rows(app: &FilmcraftApp) -> Vec<Row> {
     // plain commands whose check state is the command's (`menus::state_of`: open or not).
     for p in PanelKind::ALL {
         let label = menus::panel_menu_label(p);
-        rows.push(Row::new(&["Window"], menus::panel_command_id(p).as_str(), translate(label)).english(label));
+        rows.push(Row::new(menus::panel_menu(p), menus::panel_command_id(p).as_str(), translate(label)).english(label));
     }
     // Window ▸ Workspaces: every workspace, then the layout commands the command table gave.
     let workspaces = crate::panels::workspaces::workspace_rows(app);

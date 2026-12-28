@@ -132,10 +132,20 @@ pub fn targets(s: &Session) -> Vec<Cut> {
     nearest(if beside.is_empty() { all } else { beside })
 }
 
-/// The cuts of a command: every one with `"all": true`, else the [`targets`].
+/// The cut on `track` that a drop at `at` means: the nearest one of the clip there.
+pub fn cut_at(q: &Sequence, track: TrackId, at: Tick) -> Option<Cut> {
+    let clip = q.track(track)?.items.iter().find(|i| i.start <= at && at < i.end())?.id;
+    cuts(q).into_iter().filter(|cut| cut.track == track && (cut.from == clip || cut.to == clip)).min_by_key(|cut| (cut.at - at).abs())
+}
+
+/// The cuts of a command: the one after clip `"from"`, every one with `"all": true`, else the [`targets`].
 fn asked(s: &Session, p: &Value, command: &'static str) -> Result<Vec<Cut>> {
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
-    let found = if p.get("all").and_then(Value::as_bool) == Some(true) { cuts(q) } else { targets(s) };
+    let found = match p.get("from").and_then(Value::as_u64) {
+        Some(from) => cuts(q).into_iter().filter(|cut| cut.from == ClipId(from)).collect(),
+        None if p.get("all").and_then(Value::as_bool) == Some(true) => cuts(q),
+        None => targets(s),
+    };
     if found.is_empty() {
         return Err(bad(command, "there is no cut between two touching clips on an unlocked video track"));
     }
@@ -250,7 +260,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         spec(
             "transitions.applyTemplate",
             "Apply Claude Transition",
-            r#"{"template":"softFade|blackFade|whiteFlash|whipPan|zoomThrough|spinRound|glitchCut|slidePush|blurMelt|lightBurn","seconds":0.1..3?,"all":bool (every cut; default the selected cuts, else the one nearest the playhead)?}"#,
+            r#"{"template":"softFade|blackFade|whiteFlash|whipPan|zoomThrough|spinRound|glitchCut|slidePush|blurMelt|lightBurn","seconds":0.1..3?,"from":clip (the cut after it)?,"all":bool (every cut; default the selected cuts, else the one nearest the playhead)?}"#,
             has_seq,
             apply,
             true,
@@ -318,6 +328,38 @@ mod tests {
             t.locked = true;
         }
         assert!(s.execute("transitions.applyTemplate", json!({"template": "whipPan", "all": true})).is_err());
+    }
+
+    /// A named cut gets the transition whatever is selected, and a drop means the nearer end of the clip it falls on.
+    #[test]
+    fn a_dropped_transition_goes_to_the_cut_under_it() {
+        let mut s = demo();
+        let cut = all(&s).pop().unwrap();
+        let q = s.active_sequence().unwrap();
+        let (from, to) = (q.find_item(cut.from).unwrap().1, q.find_item(cut.to).unwrap().1);
+        let near = [from.end() - from.duration.mul_ratio(1, 4), to.start + to.duration.mul_ratio(1, 4)];
+        assert!(near.iter().all(|at| cut_at(q, cut.track, *at).is_some_and(|c| c.at == cut.at)));
+        s.set_playhead(Tick::ZERO);
+        s.execute("transitions.applyTemplate", json!({"template": "spinRound", "from": cut.from.0})).unwrap();
+        let now = all(&s).into_iter().find(|c| c.at == cut.at && c.track == cut.track).unwrap();
+        assert_eq!(now.transition.unwrap().effect.effect, find("spinRound").unwrap().transition);
+    }
+
+    /// Preparing a transition renders the frames where both its clips show, not the two clips whole.
+    #[test]
+    fn preparing_a_transition_renders_only_its_frames() {
+        let mut s = demo();
+        let cut = all(&s).pop().unwrap();
+        s.execute("transitions.applyTemplate", json!({"template": "softFade", "from": cut.from.0, "seconds": 0.2})).unwrap();
+        let clips = json!([cut.from.0, cut.to.0]);
+        let r = s.execute("sequence.renderClips", json!({"clips": clips, "together": true, "wait": true})).unwrap();
+        let length = all(&s).into_iter().find(|c| c.from == cut.from).unwrap().transition.unwrap().duration;
+        let frames = r["frames"].as_i64().unwrap();
+        assert!(frames > 0 && frames <= s.sequence_rate().frame_at(length) + 1, "{frames} frames");
+        let segments = s.previews.segments(&s.project, s.state.active_sequence.unwrap());
+        let both = segments.iter().filter(|g| g.clips.contains(&cut.from) && g.clips.contains(&cut.to)).collect::<Vec<_>>();
+        assert!(!both.is_empty() && both.iter().all(|g| s.previews.is_rendered(g)));
+        assert!(s.execute("sequence.renderClips", json!({})).is_err());
     }
 
     /// Two selected clips mean the cut between them, wherever the playhead is.

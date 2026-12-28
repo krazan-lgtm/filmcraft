@@ -465,6 +465,9 @@ pub struct FilmcraftApp {
     pub gpu: Option<GpuState>,
     /// Preview render job being watched (job id, where to start playing when it completes).
     watched_render: Option<(u64, Tick)>,
+    pub(crate) auto_prepare: app::auto_prepare::AutoPrepare,
+    /// Whether playback keeps itself smooth ([`FilmcraftApp::set_smooth_playback`]).
+    pub(crate) smooth_playback: bool,
     /// Running jobs' texts in the export queue and the Progress panel as last shown.
     steady_texts: panels::SteadyTexts,
     /// Settings last applied to the UI (theme, tooltips, frame cache, audio device).

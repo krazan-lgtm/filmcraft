@@ -452,6 +452,21 @@ pub fn field_focused(ctx: &Context, except: Option<Id>) -> bool {
     }
 }
 
+/// Runs `content`, and when a mouse press on one of its controls has just ended gives the keyboard back to the app. A
+/// pressed clip, track button or tile otherwise keeps the focus, and Space activates it again instead of playing the
+/// sequence. A field that types keeps the focus, and so does a control reached with Tab: its ring shows, and Space is
+/// its key.
+pub fn keys_back_after_press<R>(ctx: &Context, content: impl FnOnce() -> R) -> R {
+    use craft::ui::runtime::focus;
+    let (out, ring) = focus::focus_in_run(ctx, content);
+    let ended = ctx.input(|input| input.pointer.any_released() && !input.pointer.any_down());
+    let takes_space = |rec: focus::StopRec| rec.stop.keys.activate.space() && !focus::takes_letters(&rec.stop.keys);
+    if ring == Some(false) && ended && !focus::keyboard_in_menu(ctx) && focus::focused_rec(ctx).is_some_and(takes_space) {
+        focus::release_keyboard(ctx);
+    }
+    out
+}
+
 /// Gives `ui` the app's own egui style, for panel bodies and the group view: the pin lays them out in the dock's style.
 pub fn app_style(ui: &mut Ui) {
     ui.set_style(ui.ctx().global_style());

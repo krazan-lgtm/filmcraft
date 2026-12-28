@@ -4,6 +4,7 @@ use super::audio::{AUDIO_RETRY_S, AUDIO_STALL_S};
 use super::gpu::{gpu_compositor_unsupported, plan_side};
 use super::*;
 
+pub(crate) mod auto_prepare;
 pub(crate) mod control;
 mod files;
 mod frame;
@@ -163,6 +164,8 @@ impl FilmcraftApp {
             transcript_cache: Default::default(),
             gpu: None,
             watched_render: None,
+            auto_prepare: Default::default(),
+            smooth_playback: false,
             steady_texts: Default::default(),
             applied_prefs: None,
             hindi_pref_save_error: None,
@@ -468,6 +471,7 @@ impl FilmcraftApp {
             self.advance_source_playback(ctx);
         }
         self.poll_jobs(ctx);
+        self.step_auto_prepare(ctx, now);
     }
 
     /// Draw one real UI pass. Establish the UI clock offset once, run first-pass input handling

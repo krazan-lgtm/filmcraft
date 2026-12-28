@@ -61,12 +61,19 @@ impl Driver {
     }
 }
 
-/// The traffic lights take the start of an inset frame's bar: Home and the Import tab begin after their room, not
-/// under the lights (production: `header.rs` started at 104 points with `integrated_titlebar`, else at 14).
+/// The traffic lights take the start of an inset frame's top row, whether that is the menus' row or, with the menu bar
+/// hidden, the page bar: what stands there begins after their room, not under the lights.
 #[test]
 fn the_header_starts_after_the_traffic_lights_of_an_inset_frame() {
     let lights = MacInset::default();
-    let (home, import) = Driver::framed(Some(Frame::Inset(lights))).starts();
+    let mut d = Driver::framed(Some(Frame::Inset(lights)));
+    if cfg!(not(target_os = "macos")) {
+        let file = d.expect_rect("menu.File")[0];
+        assert!(file >= f64::from(lights.leading), "File starts at {file}, under the traffic lights' {} points", lights.leading);
+    }
+    d.app().ui.show_menu_bar = false;
+    d.frames(2);
+    let (home, import) = d.starts();
     assert!(home >= f64::from(lights.leading), "Home starts at {home}, under the traffic lights' {} points", lights.leading);
     assert!(import > home, "the Import tab ({import}) follows Home ({home})");
 }

@@ -50,6 +50,7 @@ mod palette;
 pub mod panels;
 pub mod paste_media;
 pub mod perf;
+pub mod podcast;
 pub mod presets;
 pub mod previews;
 pub mod prfpset;

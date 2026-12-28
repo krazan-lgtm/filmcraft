@@ -261,6 +261,14 @@ pub(crate) fn panel_menu_label(p: PanelKind) -> &'static str {
     }
 }
 
+/// Where a panel stands in the menus: the Claude panels share the submenu Window ▸ Claude, every other is in Window.
+pub(crate) fn panel_menu(p: PanelKind) -> &'static [&'static str] {
+    match p {
+        PanelKind::CaptionStyles | PanelKind::ClaudeEffects | PanelKind::ClaudeTransitions | PanelKind::ClaudePodcast => &["Window", "Claude"],
+        _ => &["Window"],
+    }
+}
+
 pub fn panel_command_id(p: PanelKind) -> String {
     format!("window.panel.{}", p.id())
 }
@@ -1635,7 +1643,7 @@ pub fn external_commands() -> Vec<filmcraft_engine::shortcuts::CommandInfo> {
     let mut v: Vec<CommandInfo> =
         UI_COMMANDS.iter().chain(crate::panels::keyboard::COMMANDS).map(|c| CommandInfo::new(c.id, c.label, c.menu, c.shortcut)).collect();
     for p in PanelKind::ALL {
-        v.push(CommandInfo::new(&panel_command_id(p), p.title(), &["Window"], p.window_shortcut()));
+        v.push(CommandInfo::new(&panel_command_id(p), p.title(), panel_menu(p), p.window_shortcut()));
     }
     v
 }

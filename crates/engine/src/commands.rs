@@ -3112,6 +3112,20 @@ fn build() -> Vec<CommandSpec> {
         cmd!("sequence.renderSelection", "Render Selection", ["Sequence"], None, r#"{"wait":bool=false}"#, has_selection, |s, p| {
             crate::previews::render(s, crate::previews::RenderMode::Selection, p)
         }),
+        cmd!(
+            "sequence.renderClips",
+            "Render Clips",
+            [],
+            None,
+            r#"{"clips":[id],"together":bool=false (only where all of them show, as in a transition),"wait":bool=false}"#,
+            has_seq,
+            |s, p| {
+                if p.get("clips").and_then(Value::as_array).is_none_or(Vec::is_empty) {
+                    return Err(bad("sequence.renderClips", "need `clips`"));
+                }
+                crate::previews::render(s, crate::previews::RenderMode::Selection, p)
+            }
+        ),
         cmd!("sequence.renderAudio", "Render Audio", ["Sequence"], None, r#"{"wait":bool=false}"#, has_seq, |s, p| crate::previews::render_audio(s, p)),
         cmd!("sequence.deleteRenderFiles", "Delete Render Files", ["Sequence"], None, "{}", has_previews, |s, _| crate::previews::delete(s, false)),
         cmd!("sequence.deleteRenderFilesInToOut", "Delete Render Files In to Out", ["Sequence"], None, "{}", has_in_out, |s, _| {
@@ -4597,6 +4611,7 @@ fn build() -> Vec<CommandSpec> {
     ]);
     v.extend(crate::presets::commands());
     v.extend(crate::looks::commands());
+    v.extend(crate::podcast::commands());
     v.extend(crate::transition_templates::commands());
     v.extend(crate::export_tools::commands());
     v.extend(crate::transcript::commands());

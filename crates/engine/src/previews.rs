@@ -641,12 +641,16 @@ pub fn render(s: &mut Session, mode: RenderMode, p: &Value) -> Result<Value> {
     let store = s.previews.clone();
     let dir = store.dir().ok_or_else(|| EngineError::Other("render previews are not available here (no preview folder)".into()))?;
     let segs = store.segments(&s.project, seq);
-    let selection: HashSet<_> = s.state.selection.iter().copied().collect();
+    // the clips named, else the selected ones; `together` keeps to the segments that show all of them (a transition)
+    let named = p.get("clips").and_then(Value::as_array).map(|clips| clips.iter().filter_map(Value::as_u64).map(filmcraft_project::ClipId).collect());
+    let selection: HashSet<_> = named.unwrap_or_else(|| s.state.selection.iter().copied().collect());
+    let together = p.get("together").and_then(Value::as_bool) == Some(true);
     let mut todo: Vec<Todo> = Vec::new();
     for g in segs.iter().filter(|g| mode.renders(g.need)) {
         let (a, b) = match mode {
             RenderMode::EffectsInToOut | RenderMode::InToOut => rel_range(g, rate, &range),
-            RenderMode::Selection if g.clips.iter().any(|c| selection.contains(c)) => (0, g.frames.max(0)),
+            RenderMode::Selection if together && selection.iter().all(|c| g.clips.contains(c)) && !selection.is_empty() => (0, g.frames.max(0)),
+            RenderMode::Selection if !together && g.clips.iter().any(|c| selection.contains(c)) => (0, g.frames.max(0)),
             RenderMode::Selection => continue,
         };
         for (off, end) in gaps(&store.coverage(g), a, b) {
@@ -661,9 +665,59 @@ pub fn render(s: &mut Session, mode: RenderMode, p: &Value) -> Result<Value> {
         });
         return Ok(json!({"job": null, "segments": 0}));
     }
+    let id = s.jobs.len() as u64 + 1;
+    let (job, segments, frames, run) = build(s, seq, rate, dir, todo, id)?;
+    s.jobs.push(job);
+    let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
+    if wait || cfg!(target_arch = "wasm32") {
+        run();
+    } else {
+        crate::export_tools::spawn_job(s, id, "filmcraft-render-previews", run)?;
+    }
+    Ok(json!({"job": id, "segments": segments, "frames": frames}))
+}
+
+/// Starts preparing the red segments that have no preview yet, the nearest to the playhead first, up to `seconds` of the
+/// sequence, in files of two seconds, so that stopping it loses little. The job is the caller's: it is not in
+/// `Session::jobs`. `None` when nothing is left to prepare.
+pub fn prepare(s: &Session, seconds: f64) -> Result<Option<crate::Job>> {
+    let Some(seq) = s.state.active_sequence else { return Ok(None) };
+    let rate = s.project.sequence(seq).ok_or(EngineError::NoSequence)?.settings.frame_rate;
+    let store = s.previews.clone();
+    let Some(dir) = store.dir().filter(|_| !cfg!(target_arch = "wasm32")) else { return Ok(None) };
+    let segments = store.segments(&s.project, seq);
+    let at = rate.frame_at(s.playhead());
+    let mut red: Vec<&Segment> = segments.iter().filter(|g| g.need == Need::Render && g.frames > 0).collect();
+    red.sort_by_key(|g| (g.first_frame - at).max(at - g.first_frame - g.frames + 1).max(0));
+    let piece = rate.frame_at(Tick::from_seconds_f64(2.0)).max(1);
+    let mut left = rate.frame_at(Tick::from_seconds_f64(seconds)).max(1);
+    let mut todo = Vec::new();
+    for g in red {
+        for (off, end) in gaps(&store.coverage(g), 0, g.frames) {
+            let mut from = off;
+            while from < end && left > 0 {
+                let len = piece.min(end - from);
+                todo.push(Todo { seg: g.clone(), off: from, len });
+                from += len;
+                left -= len;
+            }
+        }
+    }
+    if todo.is_empty() {
+        return Ok(None);
+    }
+    let (job, _, _, run) = build(s, seq, rate, dir, todo, 0)?;
+    crate::export_tools::spawn_thread("filmcraft-auto-previews", run).map_err(|e| EngineError::Other(format!("could not start the job: {e}")))?;
+    Ok(Some(job))
+}
+
+type Run = Box<dyn FnOnce() + Send>;
+
+/// The job that renders `todo` into `dir`, its number of segments and frames, and the work to run on a thread.
+fn build(s: &Session, seq: ItemId, rate: FrameRate, dir: PathBuf, todo: Vec<Todo>, id: u64) -> Result<(crate::Job, usize, i64, Run)> {
+    let store = s.previews.clone();
     std::fs::create_dir_all(&dir).map_err(|e| EngineError::Other(format!("preview folder {}: {e}", dir.display())))?;
     let frames: i64 = todo.iter().map(|t| t.len).fold(0, i64::saturating_add);
-    let id = s.jobs.len() as u64 + 1;
     let job = crate::Job::new(id, format!("Rendering {} preview segment{}", todo.len(), if todo.len() == 1 { "" } else { "s" }), crate::JobKind::Preview);
     job.progress.total.store(frames.max(1) as u64, Ordering::Relaxed);
     let project = s.project.clone();
@@ -738,14 +792,7 @@ pub fn render(s: &mut Session, mode: RenderMode, p: &Value) -> Result<Value> {
     };
     let run = move || filmcraft_export::on_own_threads(0, run);
     let run = crate::export_tools::guard_job(job.progress.clone(), job.result.clone(), run);
-    s.jobs.push(job);
-    let wait = p.get("wait").and_then(Value::as_bool).unwrap_or(false);
-    if wait || cfg!(target_arch = "wasm32") {
-        run();
-    } else {
-        crate::export_tools::spawn_job(s, id, "filmcraft-render-previews", run)?;
-    }
-    Ok(json!({"job": id, "segments": nseg, "frames": frames}))
+    Ok((job, nseg, frames, Box::new(run)))
 }
 
 /// Render Audio: mix the audio segments in In/Out (or the whole sequence) to float WAV previews.

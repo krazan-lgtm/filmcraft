@@ -786,7 +786,7 @@ pub(crate) fn spawn_job(s: &Session, id: u64, name: &str, run: impl FnOnce() + S
     })
 }
 
-fn spawn_thread(name: &str, run: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+pub(crate) fn spawn_thread(name: &str, run: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
     #[cfg(test)]
     if REFUSE_NEXT_SPAWN.take() {
         return Err(std::io::ErrorKind::WouldBlock.into());

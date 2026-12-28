@@ -578,6 +578,21 @@ impl FilmPanels<'_> {
     }
 }
 
+/// The panels worked with the mouse while the sequence plays: a click there leaves Space to Play/Stop. Lists that the
+/// arrow keys walk after a click (Project, Effects, Markers) keep their keys.
+fn transport_panel(panel: PanelKind) -> bool {
+    matches!(
+        panel,
+        PanelKind::Timeline
+            | PanelKind::Program
+            | PanelKind::Source
+            | PanelKind::CaptionStyles
+            | PanelKind::ClaudeEffects
+            | PanelKind::ClaudeTransitions
+            | PanelKind::ClaudePodcast
+    )
+}
+
 impl DockPanels<PanelKind> for FilmPanels<'_> {
     fn body(&mut self, panel: &PanelKind, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         crate::framework::app_style(ui);
@@ -588,7 +603,12 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         if *panel == PanelKind::Timeline {
             crate::framework::host_canvas(ui.ctx(), child.scope_id());
         }
-        panels::show(self.app, &mut child, *panel, rect);
+        if transport_panel(*panel) {
+            let ctx = child.ctx().clone();
+            crate::framework::keys_back_after_press(&ctx, || panels::show(self.app, &mut child, *panel, rect));
+        } else {
+            panels::show(self.app, &mut child, *panel, rect);
+        }
         // The body fills its frame; allocating it lets a floated panel take its full size.
         ui.allocate_rect(rect, Sense::hover());
     }
@@ -598,7 +618,8 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         if panels.get(active) != Some(&PanelKind::Timeline) || self.open.is_empty() {
             return;
         }
-        let events = crate::sequence_tabs::show(ui, self.app, &self.open, self.active);
+        let ctx = ui.ctx().clone();
+        let events = crate::framework::keys_back_after_press(&ctx, || crate::sequence_tabs::show(ui, self.app, &self.open, self.active));
         // A sizing pass only measures the header: the events are the shown pass's.
         if !ui.is_sizing_pass() {
             self.seq_events.extend(events);

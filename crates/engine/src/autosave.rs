@@ -104,6 +104,10 @@ pub struct PlaybackPrefs {
     /// skip deblocking (faster; those frames are approximate). Never used for exports, renders or
     /// a paused frame. Off by default.
     pub draft_decode: bool,
+    /// Lower the Program monitor's resolution step by step while playback drops frames.
+    pub adapt_resolution: bool,
+    /// Prepare the red stretches of the render bar while nobody is editing.
+    pub auto_prepare: bool,
     /// "Hardware decoding": `auto` (default: the system's hardware decoder for streams it
     /// supports, e.g. VideoToolbox H.264 / HEVC on macOS, falling back to FilmCraft's own decoder)
     /// or `off` (always FilmCraft's own decoders). Media already open keeps its decoder until it
@@ -130,6 +134,8 @@ impl Default for PlaybackPrefs {
             enable_transmit: false,
             disable_video_in_background: true,
             draft_decode: false,
+            adapt_resolution: true,
+            auto_prepare: true,
             hardware_decoding: "auto".into(),
         }
     }

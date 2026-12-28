@@ -27,7 +27,7 @@ version 2; version 1 projects open with no caption tracks).
 
 ## Claude Caption Styles panel
 
-**Window ▸ Claude Caption Styles** shows ten ready-made styles; a click gives one to the caption track, in one
+**Window ▸ Claude ▸ Claude Caption Styles** shows ten ready-made styles; a click gives one to the caption track, in one
 undo step, and the controls below change it: size, position, spoken word, words at a time, colours, outline,
 shadow, box. A style fits the frame: on square and upright sequences the text is smaller by the frame's height
 and stands higher. **Open in Its Own Window** floats the panel in a window that can go to another screen; its tab

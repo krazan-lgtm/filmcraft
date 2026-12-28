@@ -3734,3 +3734,167 @@
 	{added} added to the export queue	{added} adicionados à fila de exportação
 	{added} added to the export queue, {skipped} skipped: {details}	{added} adicionados à fila de exportação, {skipped} ignorados: {details}
 	bin must be a Project bin id, not {value}	A pasta deve ser um ID de pasta do projeto, não {value}
+	Clean Box	Caixa limpa
+	White text on a dark box. Reads on any picture.	Texto branco numa caixa escura. Dá para ler em qualquer imagem.
+	Bold Outline	Contorno forte
+	Big white text with a thick black outline.	Texto branco grande com contorno preto grosso.
+	Word Color	Palavra colorida
+	Capitals, four words at a time, the spoken word in yellow.	Maiúsculas, quatro palavras por vez, a palavra falada em amarelo.
+	Word Box	Palavra na caixa
+	The spoken word stands on a colored box.	A palavra falada aparece numa caixa colorida.
+	Karaoke	Karaokê
+	Words fill with color as they are spoken.	As palavras se enchem de cor conforme são faladas.
+	One Word	Uma palavra
+	One huge word at a time, in the middle.	Uma palavra enorme por vez, no meio da tela.
+	Punch	Impacto
+	Three words pop in, the spoken one in green.	Três palavras saltam na tela, a falada em verde.
+	Cinema	Cinema
+	Small serif text with a soft shadow, as in films.	Texto pequeno com serifa e sombra suave, como nos filmes.
+	Neon	Neon
+	White text with a pink glow.	Texto branco com brilho rosa.
+	Words appear as they are spoken, on a dark strip.	As palavras aparecem conforme são faladas, numa faixa escura.
+	Apply Caption Template	Aplicar modelo de legenda
+	Punch Zoom	Zoom de impacto
+	Jumps in fast at the start of the clip and settles. For emphasis and cuts.	Aproxima rápido no começo do clipe e estabiliza. Para dar ênfase e para cortes.
+	Slow Zoom	Zoom lento
+	Moves in slowly over the whole clip.	Aproxima devagar durante o clipe inteiro.
+	Handheld Shake	Câmera na mão
+	The picture shakes as if the camera were held by hand.	A imagem treme como se a câmera estivesse na mão.
+	Digital breakup with split colors.	Falha digital com as cores separadas.
+	Retro Tape	Fita retrô
+	Old home video: soft, faded colors, grain and lines.	Vídeo caseiro antigo: imagem suave, cores desbotadas, granulação e linhas.
+	Old Film	Filme antigo
+	Sepia black and white with grain, dark edges and a jumpy frame rate.	Preto e branco em sépia com granulação, bordas escuras e movimento aos saltos.
+	Cinema Color	Cor de cinema
+	Teal shadows, warm skin and gentle dark edges.	Sombras azul-esverdeadas, pele quente e bordas levemente escuras.
+	Dream Glow	Brilho de sonho
+	Bright parts glow softly.	As partes claras brilham suavemente.
+	Starts from a white flash that fades. For cuts to the beat.	Começa com um clarão branco que some. Para cortes no ritmo da música.
+	Warm light drifts across the picture.	Uma luz quente passa pela imagem.
+	Apply Claude Effect	Aplicar Claude Efeito
+	Remove Claude Effect	Remover Claude Efeito
+	List Claude Effects	Listar Claude Efeitos
+	Soft Fade	Fusão suave
+	One picture melts into the next. Goes with anything.	Uma imagem se funde na próxima. Combina com tudo.
+	Black Fade	Fade preto
+	Down to black and up again. For a change of scene or time.	Escurece até o preto e volta. Para mudar de cena ou de tempo.
+	White Flash	Clarão branco
+	A quick white burst. For cuts on the beat.	Um clarão branco rápido. Para cortes no ritmo da música.
+	Whip Pan	Chicote
+	The camera seems to whip sideways to the next picture.	A câmera parece virar de lado bem rápido até a próxima imagem.
+	Zoom Through	Zoom de passagem
+	Dives into one picture and out of the next.	Mergulha em uma imagem e sai na próxima.
+	Spin Round	Giro
+	The picture spins with blur into the next.	A imagem gira com desfoque até a próxima.
+	Glitch Cut	Corte com glitch
+	Digital breakup between the pictures.	Falha digital entre as imagens.
+	Slide Push	Empurrão
+	The next picture pushes this one out.	A próxima imagem empurra esta para fora.
+	Blur Melt	Fusão desfocada
+	Out of focus and back in on the next picture.	Sai de foco e volta ao foco na próxima imagem.
+	Light Burn	Queima de luz
+	Warm light washes over the cut.	Uma luz quente cobre o corte.
+	Apply Claude Transition	Aplicar Claude Transição
+	Use Transition on Every Cut	Usar a transição em todos os cortes
+	List Claude Transitions	Listar Claude Transições
+	Remove Transitions from Cuts	Remover transições dos cortes
+	Claude	Claude
+	Claude Caption Styles	Claude Estilos de Legenda
+	Claude Effects	Claude Efeitos
+	Claude Transitions	Claude Transições
+	Claude Podcast	Claude Podcast
+	Rename Track…	Renomear faixa…
+	Open a sequence to style its captions	Abra uma sequência para dar estilo às legendas dela
+	Styles change the captions on screen. Make captions from the speech, or import a caption file.	Os estilos mudam as legendas da tela. Crie legendas a partir da fala ou importe um arquivo de legendas.
+	Add captions first	Primeiro adicione legendas
+	Your captions here	Sua legenda aqui
+	Caption track	Faixa de legendas
+	Click a style to use it	Clique em um estilo para usar
+	Open in Its Own Window	Abrir em janela própria
+	Move this panel to a window you can drag to another screen	Passa este painel para uma janela que você pode arrastar para outra tela
+	Text size	Tamanho do texto
+	Middle	Meio
+	Distance from the edge	Distância da borda
+	Spoken word	Palavra falada
+	No highlight	Sem destaque
+	Changes color	Muda de cor
+	Gets a box	Ganha uma caixa
+	Fills with color, and stays	Enche de cor e continua assim
+	Appears as it is spoken	Aparece quando é falada
+	Words at a time	Palavras por vez
+	Whole caption	Legenda inteira
+	Pop in	Entrar saltando
+	All capitals	Tudo em maiúsculas
+	Box behind the text	Caixa atrás do texto
+	Text color	Cor do texto
+	Highlight color	Cor do destaque
+	Outline color	Cor do contorno
+	Shadow color	Cor da sombra
+	Box color	Cor da caixa
+	Outline	Contorno
+	Rounded corners	Cantos arredondados
+	Open a sequence to use Claude Effects	Abra uma sequência para usar o Claude Efeitos
+	{n} clips selected	{n} clipes selecionados
+	Select a video clip in the Timeline	Selecione um clipe de vídeo na linha do tempo
+	Open a sequence to use Claude Transitions	Abra uma sequência para usar o Claude Transições
+	Place two clips side by side in the Timeline	Coloque dois clipes lado a lado na linha do tempo
+	{n} cuts selected	{n} cortes selecionados
+	Use on Every Cut	Usar em todos os cortes
+	Put this cut's transition on every cut between touching clips	Põe a transição deste corte em todos os cortes entre clipes encostados
+	Remove Transition	Remover transição
+	“{path}” already exists. Exporting replaces it.	“{path}” já existe. A exportação vai substituí-lo.
+	Replace File?	Substituir o arquivo?
+	“{path}” is used in this project. Exporting over it would destroy the original.	“{path}” é usado neste projeto. Exportar por cima destruiria o original.
+	Choose Another Name	Escolha outro nome
+	Change the file name or the folder, then export again.	Mude o nome do arquivo ou a pasta e exporte de novo.
+	Add captions to the Timeline when done	Adicionar legendas à linha do tempo ao terminar
+	This track is not in the active sequence any more.	Esta faixa não está mais na sequência ativa.
+	Choose a video or audio track to rename	Escolha uma faixa de vídeo ou áudio para renomear
+	Name of track {number}:	Nome da faixa {number}:
+	Rename Track	Renomear faixa
+	Studio Voice	Voz de estúdio
+	A good start for most recordings.	Um bom começo para a maioria das gravações.
+	Noisy Room	Lugar barulhento
+	Fan, air conditioning or street behind the voice.	Ventilador, ar-condicionado ou rua atrás da voz.
+	Echo Room	Sala com eco
+	An empty room that makes the voice sound far away.	Uma sala vazia que deixa a voz distante.
+	Phone Microphone	Microfone de celular
+	Thin or dull sound from a phone or a laptop.	Som fino ou abafado de celular ou notebook.
+	Deep Host	Locutor grave
+	A close, full voice, even from word to word.	Voz próxima e encorpada, com volume igual entre as palavras.
+	Light Touch	Toque leve
+	Only what a good recording needs: rumble out, volume even.	Só o que uma boa gravação precisa: sem ronco e com volume igual.
+	Apply Claude Podcast	Aplicar Claude Podcast
+	Turn On Claude Podcast	Ligar Claude Podcast
+	Turn Off Claude Podcast	Desligar Claude Podcast
+	Remove Claude Podcast	Remover Claude Podcast
+	List Claude Podcast Presets	Listar tratamentos do Claude Podcast
+	Compare Claude Podcast	Comparar Claude Podcast
+	Open a sequence to use Claude Podcast	Abra uma sequência para usar o Claude Podcast
+	Select a clip with a voice in the Timeline	Selecione um clipe com voz na linha do tempo
+	Hear the Voice With Claude Podcast	Ouvir a voz com o Claude Podcast
+	Voice Treatment	Tratamento de voz
+	Close this panel and go back. What you applied stays.	Fecha este painel e volta. O que você aplicou continua.
+	{name} applied	Aplicado: {name}
+	Prepared: this part plays smoothly	Pronto: este trecho toca liso
+	Preparing for smooth playback: {percent}%	Preparando para tocar liso: {percent}%
+	Prepare for Smooth Playback	Preparar para tocar liso
+	Renders this part ahead, so that it plays without dropped frames	Processa este trecho antes, para tocar sem perder quadros
+	Apply To	Aplicar em
+	Whole Clip	Clipe inteiro
+	A Part, Without Cutting	Só um trecho, sem cortar
+	Length of the Part	Duração do trecho
+	Click an effect, or drag it onto a clip	Clique em um efeito ou arraste para cima de um clipe
+	Click to put it at the playhead, or drag it to where you want it	Clique para pôr na agulha ou arraste para onde você quiser
+	Click a transition, or drag it onto a cut	Clique em uma transição ou arraste para cima de um corte
+	Compare	Comparar
+	Original Voice	Voz original
+	New Voice	Voz nova
+	Listen to This Clip	Ouvir este clipe
+	Plays the clip. Switch between the voices while it plays to hear the difference.	Toca o clipe. Troque entre as vozes enquanto toca para ouvir a diferença.
+	Add Claude Effect	Adicionar Claude Efeito
+	Render Clips	Renderizar clipes
+	Dropping frames	Pulando quadros
+	Playing in time	Tocando no tempo certo
+	Lower the resolution while playback drops frames	Baixar a resolução enquanto a prévia perde quadros
+	Prepare heavy effects automatically when you stop editing	Preparar efeitos pesados sozinho quando você parar de editar

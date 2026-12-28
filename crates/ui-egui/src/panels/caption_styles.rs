@@ -8,7 +8,6 @@
 
 use craft::behavior::{EditEvent, IconId, Selection, SelectionChange, keyed};
 use craft::color_ui::ui::{ColorPopover, PickedColor};
-use craft::ui::buttons::Button;
 use craft::ui::choice::{Checkbox, Segmented};
 use craft::ui::contract::{
     Bind, CollectionEvent, Entry, FieldLayout, Gap, LeadSource, Pad, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
@@ -29,7 +28,8 @@ use filmcraft_time::Tick;
 use serde_json::{Value, json};
 
 use crate::FilmcraftApp;
-use crate::dock::{self, LayoutExt as _, PanelKind};
+use crate::dock::{LayoutExt as _, PanelKind};
+use crate::panels::claude_common;
 
 /// Where the panel first floats, as `[x, y, width, height]`: room for the styles three across, over the controls.
 const WINDOW: [f32; 4] = [120.0, 90.0, 460.0, 680.0];
@@ -68,7 +68,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let docked = app.ui.dock.is_docked(PanelKind::CaptionStyles);
     let mut actions = Actions { track: track.id.0, run: Vec::new() };
     let mut footer_actions = Actions { track: track.id.0, run: Vec::new() };
-    let mut float = false;
+    let mut window = None;
     let mut chosen = None;
     let tracks: Vec<_> = seq.caption_tracks.iter().map(|track| Entry::new(track.id, track.name.clone())).collect();
     Stack::new()
@@ -86,13 +86,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                 } else {
                     Text::new(tl!("Click a style to use it")).role(TypeRole::Caption).shade(Shade::Muted).sizing(Sizing::FillWidth).show(ui);
                 }
-                if docked {
-                    float = Button::new(tl!("Open in Its Own Window"))
-                        .tooltip(tl!("Move this panel to a window you can drag to another screen"))
-                        .automation_key("captionStyles.float")
-                        .show(ui)
-                        .clicked();
-                }
+                window = claude_common::window_buttons(ui, docked, "captionStyles");
             });
             templates(ui, &textures, worn, &mut actions);
         });
@@ -104,9 +98,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             app.ui.status = e;
         }
     }
-    if float && let Err(e) = app.apply_dock(craft::behavior::dock::Action::float(PanelKind::CaptionStyles, dock::rect_of(WINDOW))) {
-        app.ui.status = e;
-    }
+    claude_common::run_window(app, PanelKind::CaptionStyles, window, WINDOW);
 }
 
 /// The commands this pass asked for, on one track.

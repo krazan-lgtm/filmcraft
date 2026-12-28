@@ -675,20 +675,18 @@ fn saving_the_project_says_where_in_the_status_bar() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The header lays out as production's: the menus follow the Import / Edit / Export tabs at the
-/// bar's start, and the document title shows in the gap between the menus and the end controls.
-/// A mode tab strip that fills the row pushed the menus toward the end and left the title no room.
+/// The header has two rows: the menus, and under them the page bar, where the document title shows in the gap between
+/// the Import / Edit / Export tabs and the end controls. A mode tab strip that fills the row left the title no room.
 #[test]
 #[cfg_attr(target_os = "macos", ignore = "macOS shows the menus in the system menu bar, not in the window")]
-fn the_menus_follow_the_mode_tabs_and_the_title_sits_between_them_and_the_end() {
+fn the_menus_stand_over_the_page_bar_and_the_title_sits_between_its_tabs_and_its_end() {
     use crate::support::egui_rect;
     let mut d = Driver::new();
     let export = egui_rect(d.expect_rect("header.mode.export"));
     let file = egui_rect(d.expect_rect("menu.File"));
-    let help = egui_rect(d.expect_rect("menu.Help"));
     let discord = egui_rect(d.expect_rect("header.discord"));
-    assert!(file.left() >= export.right(), "File {file:?} comes after Export {export:?}");
-    assert!(file.left() - export.right() < file.width(), "File {file:?} follows Export {export:?} with no room between");
+    assert!(file.bottom() <= export.top(), "File {file:?} stands over Export {export:?}");
+    assert!(file.left() < export.left(), "File {file:?} starts its row");
     let name = d.app().session.project.name.clone();
     let shown = if d.app().session.is_dirty() { format!("{name} - Edited") } else { name };
     use egui_kittest::kittest::Queryable as _;
@@ -699,7 +697,7 @@ fn the_menus_follow_the_mode_tabs_and_the_title_sits_between_them_and_the_end() 
         .map(|node| node.rect())
         .min_by(|a, b| a.width().total_cmp(&b.width()))
         .unwrap_or_else(|| panic!("the title {shown} shows apart from the bar"));
-    assert!(title.left() >= help.right() && title.right() <= discord.left(), "the title {title:?} lies between Help {help:?} and Discord {discord:?}");
+    assert!(title.left() >= export.right() && title.right() <= discord.left(), "the title {title:?} lies between Export {export:?} and Discord {discord:?}");
 }
 
 /// Undo and Copy invoked as menu commands while a text field has the keyboard (the Project search) go to the field,

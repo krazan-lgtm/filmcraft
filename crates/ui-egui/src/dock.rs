@@ -35,6 +35,7 @@ pub enum PanelKind {
     CaptionStyles,
     ClaudeEffects,
     ClaudeTransitions,
+    ClaudePodcast,
     Properties,
     Text,
     Script,
@@ -49,7 +50,7 @@ pub enum PanelKind {
 }
 
 impl PanelKind {
-    pub const ALL: [PanelKind; 32] = [
+    pub const ALL: [PanelKind; 33] = [
         PanelKind::Project,
         PanelKind::MediaBrowser,
         PanelKind::Libraries,
@@ -74,6 +75,7 @@ impl PanelKind {
         PanelKind::CaptionStyles,
         PanelKind::ClaudeEffects,
         PanelKind::ClaudeTransitions,
+        PanelKind::ClaudePodcast,
         PanelKind::Properties,
         PanelKind::Text,
         PanelKind::Script,
@@ -113,6 +115,7 @@ impl PanelKind {
             PanelKind::CaptionStyles => "Claude Caption Styles",
             PanelKind::ClaudeEffects => "Claude Effects",
             PanelKind::ClaudeTransitions => "Claude Transitions",
+            PanelKind::ClaudePodcast => "Claude Podcast",
             PanelKind::Properties => "Properties",
             PanelKind::Text => "Text",
             PanelKind::Script => "Script",

@@ -712,6 +712,7 @@ fn app_creator(
         // Keep device selection available even when the default device is unavailable.
         // Settings ▸ Audio Hardware is applied on the first frame (`apply_prefs`).
         app.audio = Some(Box::new(audio::CpalOut::new()));
+        app.set_smooth_playback(true);
         // The scrub grain gets its own output on its own thread (#2633): opening a device stream
         // can take ~0.6 s, which must never happen in a playhead-drag frame.
         let document_rate = app.session.active_sequence().map(|q| q.settings.sample_rate);

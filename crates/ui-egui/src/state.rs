@@ -757,6 +757,8 @@ pub struct UiState {
     /// Claude Transitions panel: the length set for the next ones, in seconds (none: each template's own).
     #[serde(default)]
     pub transition_seconds: Option<f64>,
+    /// The length in seconds of the part Claude Effects puts a look on; `None` puts it on whole clips.
+    pub look_part: Option<f64>,
     /// Export mode: settings, preset, destination, range, the Preset Manager and Quick Export.
     #[serde(default)]
     pub export: crate::panels::export_mode::ExportUi,
@@ -973,6 +975,7 @@ impl Default for UiState {
             essential_sound_tab: "Edit".into(),
             tts: Default::default(),
             transition_seconds: None,
+            look_part: None,
             export: Default::default(),
             text_tab: captions_tab(),
             script: Default::default(),

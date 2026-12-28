@@ -26,6 +26,11 @@ pub(crate) enum DragPayload {
     Source(SourceDrag),
     /// An effect, by id; `preset:` and `lumetri:` prefixes name presets.
     Effect(String),
+    /// A Claude Effects look, by id, its strength in per cent and the seconds of the part it covers; without them it
+    /// goes on a whole clip.
+    Look { look: &'static str, strength: f64, part: Option<f64> },
+    /// A Claude Transitions template, by id, and its length in seconds when one was set.
+    Transition { template: &'static str, seconds: Option<f64> },
     /// A graphics template, by id.
     Template(String),
     /// Files of the Media Browser.
@@ -69,6 +74,10 @@ impl DragPayload {
                 (_, Some(name)) => crate::i18n::I18N.t(crate::i18n::lang(), name).to_string(),
                 _ => filmcraft_project::find_effect(effect).map(|def| def.name.to_string()).unwrap_or_default(),
             },
+            DragPayload::Look { look, .. } => filmcraft_engine::looks::find(look).map(|look| crate::i18n::t(look.name).to_string()).unwrap_or_default(),
+            DragPayload::Transition { template, .. } => {
+                filmcraft_engine::transition_templates::find(template).map(|template| crate::i18n::t(template.name).to_string()).unwrap_or_default()
+            }
             DragPayload::Files(paths) => {
                 let n = paths.len();
                 tlf!("{n} files", n).to_string()

@@ -5,10 +5,15 @@
 //! instances of a look carry a hidden [`LOOK`] parameter with its id and strength, which is how it is found again. Motion
 //! and Opacity are never touched, so a clip that was placed or faded by hand stays so.
 //!
-//! Commands: `effects.looks`, `effects.applyLook`, `effects.removeLook`.
+//! A look also goes on a part of the sequence without cutting anything: on an adjustment layer over the clips.
+//!
+//! Commands: `effects.looks`, `effects.applyLook`, `effects.addLook`, `effects.removeLook`.
 
-use filmcraft_project::{ClipId, EffectInstance, Interpolation, Keyframe, Param, ParamValue, TrackItem, TrackKind, find_effect};
-use filmcraft_time::{TICKS_PER_SECOND, Tick};
+use filmcraft_edit as edit;
+use filmcraft_project::{
+    ClipId, EffectInstance, Interpolation, ItemId, ItemKind, Keyframe, Param, ParamValue, Sequence, TrackId, TrackItem, TrackKind, find_effect,
+};
+use filmcraft_time::{TICKS_PER_SECOND, Tick, TimeRange};
 use serde_json::{Value, json};
 
 use crate::commands::{CommandSpec, always, bad, f64_p, has_seq, str_p};
@@ -92,7 +97,12 @@ pub const LOOKS: [Look; 10] = [
         name: "Slow Zoom",
         description: "Moves in slowly over the whole clip.",
         keyframes: KeyframeMode::Scale,
-        build: |k| vec![fx("grow", &[("from", n(100.0)), ("to", n(100.0 + 15.0 * k))])],
+        build: |k| {
+            let mut zoom = moves(fx("transform", &[]), "scale_height", &[(0.0, 100.0), (DESIGN.seconds(), 100.0 + 15.0 * k)]);
+            // an even pace from the first frame to the last
+            zoom.params.values_mut().flat_map(|p| &mut p.keyframes).for_each(|key| key.interp = Interpolation::Linear);
+            vec![zoom]
+        },
     },
     Look {
         id: "handheld",
@@ -190,7 +200,11 @@ pub const LOOKS: [Look; 10] = [
         name: "Flash",
         description: "Starts from a white flash that fades. For cuts to the beat.",
         keyframes: KeyframeMode::AnchorToIn,
-        build: |k| vec![moves(fx("fill", &[("color", rgb(1.0, 1.0, 1.0))]), "opacity", &[(0.0, (95.0 * k).min(100.0)), (0.2 + 0.25 * k, 0.0)])],
+        // both ends of the tint white: a white cover the GPU draws
+        build: |k| {
+            let white = fx("tint", &[("black", rgb(1.0, 1.0, 1.0)), ("white", rgb(1.0, 1.0, 1.0))]);
+            vec![moves(white, "amount", &[(0.0, (95.0 * k).min(100.0)), (0.2 + 0.25 * k, 0.0)])]
+        },
     },
     Look {
         id: "lightLeak",
@@ -283,7 +297,7 @@ fn dress(s: &mut Session, p: &Value, command: &'static str, look: Option<(&'stat
     }
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let frame = (seq.settings.width, seq.settings.height);
-    let sizes: Vec<(ClipId, (u32, u32))> = clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, it)| (*c, clip_size(s, it)))).collect();
+    let sizes: Vec<_> = clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, it)| (*c, clip_size(s, it)))).collect();
     if look.is_none() && !clips.iter().any(|c| seq.find_item(*c).is_some_and(|(_, it)| worn(it).is_some())) {
         return Err(bad(command, "the clip has no Claude effect"));
     }
@@ -329,6 +343,84 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     dress(s, p, "effects.removeLook", None)
 }
 
+/// How long the part of the picture is that [`add`] covers, in seconds.
+pub const PART_SECONDS: std::ops::RangeInclusive<f64> = 0.2..=60.0;
+/// The length of a part unless told otherwise, in seconds.
+pub const PART_DEFAULT: f64 = 3.0;
+/// The project item the parts are cut from.
+const LAYER: &str = "Claude Effects";
+
+/// The part of the sequence a look dropped at `at` for `seconds` covers, on the frame grid.
+pub fn part(q: &Sequence, at: Tick, seconds: f64) -> TimeRange {
+    let rate = q.settings.frame_rate;
+    let start = rate.snap_nearest(at.max(Tick::ZERO));
+    let length = rate.snap_nearest(Tick((seconds.clamp(*PART_SECONDS.start(), *PART_SECONDS.end()) * TICKS_PER_SECOND as f64) as i64));
+    TimeRange::new(start, length.max(rate.tick_of(1)))
+}
+
+/// The video track a part lies on: the lowest one over everything the part shows, or `None` when that takes a new track.
+pub fn part_track(q: &Sequence, range: TimeRange) -> Option<TrackId> {
+    let free = |t: &filmcraft_project::Track| edit::track_range_empty(t, range);
+    let over = q.video_tracks.iter().rposition(|t| !free(t)).map_or(0, |top| top + 1);
+    q.video_tracks.iter().skip(over).find(|t| !t.locked).map(|t| t.id)
+}
+
+/// Puts a look on a part of the sequence without cutting the clips: an adjustment layer over them, which moves and trims
+/// like a clip.
+fn add(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "effects.addLook";
+    let id = str_p(p, "look").unwrap_or_default();
+    let look = find(id).ok_or_else(|| bad(CMD, format!("unknown look `{id}`")))?;
+    let length = f64_p(p, "length").filter(|v| v.is_finite()).unwrap_or(PART_DEFAULT);
+    let strength = f64_p(p, "strength").filter(|v| v.is_finite()).unwrap_or(100.0);
+    let at = crate::commands::sequence_time_p(s, p, "", CMD)?.unwrap_or(s.playhead());
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let range = part(q, at, length);
+    if range.start >= q.duration() {
+        return Err(bad(CMD, "there is no picture there: put the playhead, or drop the effect, over a clip"));
+    }
+    let size = (q.settings.width, q.settings.height);
+    let track = part_track(q, range).map_or(json!("new"), |t| json!(t.0));
+    let layer = s
+        .project
+        .items
+        .values()
+        .find(|i| i.name == LAYER && matches!(i.kind, ItemKind::AdjustmentLayer { width, height, .. } if (width, height) == size))
+        .map(|i| i.id);
+    let name = str_p(p, "name").unwrap_or(look.name).to_string();
+    let clip = s.edit_group("Add Claude Effect", |s| {
+        let layer = match layer {
+            Some(layer) => layer,
+            None => {
+                let made = s.execute("file.newAdjustmentLayer", json!({"seconds": PART_SECONDS.end()}))?;
+                let layer = made["item"].as_u64().map(ItemId).ok_or_else(|| bad(CMD, "the layer was not made"))?;
+                s.edit("Add Claude Effect", |project, _| {
+                    if let Some(item) = project.items.get_mut(&layer) {
+                        item.name = LAYER.into();
+                    }
+                    Ok(())
+                })?;
+                layer
+            }
+        };
+        let placed = s.execute(
+            "timeline.place",
+            json!({"item": layer.0, "time": range.start.0, "sourceIn": 0, "duration": range.duration.0, "track": track, "audio": false}),
+        )?;
+        let clip = placed["clips"][0].as_u64().map(ClipId).ok_or_else(|| bad(CMD, "the layer was not placed"))?;
+        s.edit_sequence("Add Claude Effect", |q, _, _| {
+            if let Some((_, it)) = q.find_item_mut(clip) {
+                it.name = name;
+            }
+            Ok(())
+        })?;
+        dress(s, &json!({"clips": [clip.0]}), CMD, Some((look, strength)))?;
+        Ok(clip)
+    })?;
+    s.state.selection = vec![clip];
+    Ok(json!({"clip": clip.0, "look": look.id, "start": range.start.seconds(), "length": range.duration.seconds()}))
+}
+
 pub(crate) fn commands() -> Vec<CommandSpec> {
     let spec = |id, label, params, enabled, run, journal| CommandSpec {
         id,
@@ -349,6 +441,14 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             r#"{"look":"punchZoom|slowZoom|handheld|glitch|retroTape|oldFilm|cinema|dreamGlow|flash|lightLeak","strength":10..200 (per cent, default 100)?,"clips":[id]? (default the selected video clips, else the one under the playhead)}"#,
             has_seq,
             apply,
+            true,
+        ),
+        spec(
+            "effects.addLook",
+            "Add Claude Effect",
+            r#"{"look":id as in effects.applyLook,"seconds":where it starts (default the playhead)?,"length":0.2..60 (seconds, default 3)?,"strength":10..200?,"name":str?} (on a layer over the clips, which are not cut)"#,
+            has_seq,
+            add,
             true,
         ),
         spec("effects.removeLook", "Remove Claude Effect", r#"{"clips":[id]?}"#, has_seq, remove, true),
@@ -413,6 +513,68 @@ mod tests {
         }
     }
 
+    /// A part leaves the clips whole, lies over all of them, and comes off with one undo.
+    #[test]
+    fn a_part_lies_over_the_clips_without_cutting_them() {
+        let (mut s, _) = demo();
+        let before = s.active_sequence().unwrap().clone();
+        let r = s.execute("effects.addLook", json!({"look": "cinema", "seconds": 1.0, "length": 2.0, "strength": 80})).unwrap();
+        let clip = ClipId(r["clip"].as_u64().unwrap());
+        let q = s.active_sequence().unwrap().clone();
+        let (_, it) = q.find_item(clip).unwrap();
+        assert_eq!(worn(it).map(|(look, k)| (look.id, k)), Some(("cinema", 80.0)));
+        let at = q.video_tracks.iter().position(|t| t.items.iter().any(|i| i.id == clip)).unwrap();
+        let range = TimeRange::new(it.start, it.duration);
+        assert!(q.video_tracks[at + 1..].iter().all(|t| edit::track_range_empty(t, range)), "nothing covers it");
+        for (old, new) in before.video_tracks.iter().zip(&q.video_tracks) {
+            assert!(old.items.iter().all(|i| new.items.contains(i)), "no clip was cut");
+        }
+        // a second one over it goes higher, from the same project item
+        let items = s.project.items.len();
+        s.execute("effects.addLook", json!({"look": "flash", "seconds": 1.5})).unwrap();
+        assert_eq!(s.project.items.len(), items);
+        s.execute("edit.undo", json!({})).unwrap();
+        s.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(s.active_sequence().unwrap().video_tracks, before.video_tracks);
+        assert!(s.execute("effects.addLook", json!({"look": "flash", "seconds": 1e6})).is_err());
+    }
+
+    /// A look on a part changes the picture inside the part and nothing outside it.
+    #[test]
+    fn a_part_shows_its_look_only_where_it_lies() {
+        let (mut s, _) = demo();
+        let (start, length) = (1.0, 2.0);
+        let picture = |s: &Session, seconds: f64| {
+            let provider = s.media.provider(s.project.clone(), s.services.clone());
+            let seq = s.state.active_sequence.unwrap();
+            let opts = filmcraft_render::RenderOptions { scale: 0.1, ..Default::default() };
+            filmcraft_render::render_sequence(&s.project, seq, Tick((seconds * TICKS_PER_SECOND as f64) as i64), opts, &provider).px
+        };
+        let plain = [picture(&s, 0.5), picture(&s, 1.2), picture(&s, 3.5)];
+        for look in &LOOKS {
+            s.execute("effects.addLook", json!({"look": look.id, "seconds": start, "length": length, "strength": 150})).unwrap();
+            assert!(plain[0] == picture(&s, 0.5) && plain[2] == picture(&s, 3.5), "{}: outside", look.id);
+            assert!(plain[1] != picture(&s, 1.2), "{}: inside", look.id);
+            s.execute("edit.undo", json!({})).unwrap();
+        }
+    }
+
+    /// These looks play on the graphics card, on a clip and on a part. An effect it does not run sends the whole frame of a
+    /// part to the processor, many times slower.
+    #[test]
+    fn the_light_looks_stay_on_the_graphics_card() {
+        use filmcraft_render::plan::{DeviceCaps, FramePlan, plan_frame};
+        let (mut s, _) = demo();
+        for look in ["punchZoom", "slowZoom", "cinema", "flash"] {
+            s.execute("effects.addLook", json!({"look": look, "seconds": 1.0, "length": 2.0})).unwrap();
+            let provider = s.media.provider(s.project.clone(), s.services.clone());
+            let opts = filmcraft_render::RenderOptions { scale: 0.1, ..Default::default() };
+            let plan = plan_frame(&s.project, s.state.active_sequence.unwrap(), Tick(TICKS_PER_SECOND * 3 / 2), opts, DeviceCaps::ALL, &provider);
+            assert!(!matches!(plan, FramePlan::Image(_)), "{look}");
+            s.execute("edit.undo", json!({})).unwrap();
+        }
+    }
+
     /// With nothing selected the look goes to the picture on show.
     #[test]
     fn without_a_selection_the_clip_under_the_playhead_is_used() {
@@ -421,7 +583,7 @@ mod tests {
         s.execute("playhead.set", json!({"seconds": 1.0})).unwrap();
         s.execute("effects.applyLook", json!({"look": "flash"})).unwrap();
         let it = item(&s, clip);
-        let flash = &it.effects.iter().find(|e| look_of(e).is_some()).unwrap().params["opacity"].keyframes;
+        let flash = &it.effects.iter().find(|e| look_of(e).is_some()).unwrap().params["amount"].keyframes;
         assert_eq!(flash[0].time, it.source_in, "the flash starts with the clip");
     }
 }

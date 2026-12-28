@@ -13,9 +13,9 @@ use super::*;
 const SR: u32 = 48_000;
 
 /// Deterministic xorshift noise in [-1, 1).
-struct Rng(u64);
+pub(crate) struct Rng(pub(crate) u64);
 impl Rng {
-    fn next(&mut self) -> f32 {
+    pub(crate) fn next(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -25,7 +25,7 @@ impl Rng {
 
 /// A speech-like signal: a voiced source (gliding f0 ≈ 110–160 Hz, harmonics falling 6 dB/oct up
 /// to 4 kHz) under a syllable envelope (~4.5 syllables/s), only where `active(t)`.
-fn speech(secs: f64, amp: f32, active: impl Fn(f64) -> bool) -> Vec<f32> {
+pub(crate) fn speech(secs: f64, amp: f32, active: impl Fn(f64) -> bool) -> Vec<f32> {
     let n = (secs * SR as f64) as usize;
     let mut phase = 0.0f64;
     (0..n)
@@ -48,16 +48,16 @@ fn speech(secs: f64, amp: f32, active: impl Fn(f64) -> bool) -> Vec<f32> {
         .collect()
 }
 
-fn tone(secs: f64, f: f64, amp: f32) -> Vec<f32> {
+pub(crate) fn tone(secs: f64, f: f64, amp: f32) -> Vec<f32> {
     (0..(secs * SR as f64) as usize).map(|i| (amp as f64 * (2.0 * std::f64::consts::PI * f * i as f64 / SR as f64).sin()) as f32).collect()
 }
 
-fn add(a: &[f32], b: &[f32]) -> Vec<f32> {
+pub(crate) fn add(a: &[f32], b: &[f32]) -> Vec<f32> {
     a.iter().zip(b).map(|(x, y)| x + y).collect()
 }
 
 /// A session with one sequence and each signal on its own audio track (A1, A2…) at `start` seconds.
-fn session_with(tracks: &[(Vec<f32>, f64)]) -> (Session, Vec<ClipId>) {
+pub(crate) fn session_with(tracks: &[(Vec<f32>, f64)]) -> (Session, Vec<ClipId>) {
     let mut s = Session::default();
     s.execute("file.newSequence", json!({"name": "es", "audio": tracks.len().max(2), "video": 1})).unwrap();
     let mut clips = Vec::new();
@@ -72,11 +72,11 @@ fn session_with(tracks: &[(Vec<f32>, f64)]) -> (Session, Vec<ClipId>) {
     (s, clips)
 }
 
-fn item(s: &Session, c: ClipId) -> TrackItem {
+pub(crate) fn item(s: &Session, c: ClipId) -> TrackItem {
     s.active_sequence().unwrap().find_item(c).unwrap().1.clone()
 }
 
-fn es_ids(s: &Session, c: ClipId) -> Vec<String> {
+pub(crate) fn es_ids(s: &Session, c: ClipId) -> Vec<String> {
     item(s, c).effects.iter().filter(|e| e.essential).map(|e| e.effect.clone()).collect()
 }
 
@@ -96,14 +96,14 @@ fn mix(s: &Session, a: i64, n: usize, chunk: usize) -> [Vec<f32>; 2] {
     out
 }
 
-fn lufs(x: &[Vec<f32>; 2]) -> f64 {
+pub(crate) fn lufs(x: &[Vec<f32>; 2]) -> f64 {
     let mut m = LoudnessMeter::new(SR as f64, 2);
     m.process(&[&x[0], &x[1]]);
     m.integrated()
 }
 
 /// The clip's own processed signal (clip gain + effects) over its whole range.
-fn clip_out(s: &Session, c: ClipId) -> [Vec<f32>; 2] {
+pub(crate) fn clip_out(s: &Session, c: ClipId) -> [Vec<f32>; 2] {
     let it = item(s, c);
     let provider = s.media.provider(s.project.clone(), s.services.clone());
     let a0 = it.start.to_units_floor(SR as i64);
@@ -120,11 +120,11 @@ fn clip_out(s: &Session, c: ClipId) -> [Vec<f32>; 2] {
     out
 }
 
-fn db(x: f64) -> f64 {
+pub(crate) fn db(x: f64) -> f64 {
     20.0 * x.max(1e-12).log10()
 }
 
-fn rms(x: &[f32]) -> f64 {
+pub(crate) fn rms(x: &[f32]) -> f64 {
     (x.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / x.len().max(1) as f64).sqrt()
 }
 
@@ -139,7 +139,7 @@ fn tone_amp(x: &[f32], f: f64) -> f64 {
     2.0 * (re * re + im * im).sqrt() / x.len() as f64
 }
 
-fn secs(a: f64, b: f64) -> std::ops::Range<usize> {
+pub(crate) fn secs(a: f64, b: f64) -> std::ops::Range<usize> {
     (a * SR as f64) as usize..(b * SR as f64) as usize
 }
 

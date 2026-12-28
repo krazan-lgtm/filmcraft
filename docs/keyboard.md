@@ -91,6 +91,13 @@ the Markers menu and in `shortcuts.list`; the Keyboard Shortcuts dialog names th
 Tests: `crates/engine/src/marker_color_commands.rs` and
 `crates/ui-egui/tests/it/marker_color_keys_ui.rs`.
 
+## Space after a mouse press
+
+A press on a clip, a track button, a sequence tab or a control of the monitors or the Claude panels gives the keyboard back
+when the button is released, so Space plays or stops. A field that types keeps the keys, and a control reached with Tab keeps
+Space for itself. Lists that the arrow keys walk after a click (Project, Effects) keep their keys. The rule is
+`keys_back_after_press` in `crates/ui-egui/src/framework.rs`; its test is `crates/ui-egui/tests/it/claude_mouse_ui.rs`.
+
 ## Skipped Premiere default shortcuts
 
 | Premiere command (key, scope) | Reason |

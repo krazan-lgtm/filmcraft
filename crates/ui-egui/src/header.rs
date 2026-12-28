@@ -1,17 +1,18 @@
-//! The header bar (Premiere 26 layout): Home and Import / Edit / Export on the left, the document
-//! title centred, the workspace name and quick actions on the right. The menus follow the mode
-//! tabs; on macOS the native menu bar carries them as well.
+//! The header: the menus on a row of their own ([`menus`]), which is the window's title bar, and under them the page bar
+//! ([`show`]) with Home and Import / Edit / Export on the left, the document title centred, the workspace name and quick
+//! actions on the right. With the menu bar hidden, and on macOS, where the system's menu bar has the menus, there is one
+//! row, and the page bar is the title bar.
 
 use std::cell::RefCell;
 
 use craft::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use craft::menu::MenuBarUi;
 use craft::ui::buttons::IconButton;
-use craft::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
+use craft::ui::contract::{CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
 use craft::ui::patterns::dock::{SwitcherActions, SwitcherKind, WorkspaceSwitcher};
 use craft::ui::runtime::commands::CommandRef;
 use craft::ui::runtime::env::with_env;
-use craft::ui::shell::{Title, TitleBar, TitleCentre};
+use craft::ui::shell::{Frame, Title, TitleBar, TitleCentre};
 use craft::ui::style::{GlyphRole, TypeRole};
 use craft::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
 
@@ -57,28 +58,49 @@ fn mode_key(mode: Mode) -> &'static str {
     }
 }
 
-/// Draws the header in the title slot: Home, the mode tabs and the menus at the start, the
+/// Draws the menus' row in the title slot, over the page bar. Its free part moves the window, whose caption buttons are at
+/// its end.
+pub fn menus(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+    let bar = TitleBar::new().show(ui, |ui, _| {
+        MenuBarUi::new(&app.menu_bar).show(ui);
+    });
+    close_if(bar.output.close_requested, ui);
+}
+
+/// Asks for the window's close, which goes the way of File ▸ Exit, so unsaved changes ask first (#5683).
+fn close_if(requested: bool, ui: &egui::Ui) {
+    if requested {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+}
+
+/// Draws the page bar: Home and the mode tabs at the start, the
 /// document title in the gap, then Discord, the workspace switcher with its commands (Reset to
 /// Saved Layout, Save Changes to this Workspace, Save as New Workspace…, Edit Workspaces…) and the
-/// quick actions at the end. A move band and the window's caption buttons are the title bar's.
+/// quick actions at the end. Alone (`under_menus` false) it is the window's title bar, with its move band and caption
+/// buttons; under the menus' row, that row has them.
 ///
 /// With no project open (the launch screen) the bar keeps every control, Progress only while a job runs: Discord,
 /// switching workspaces (their Reset, Save and Edit commands act on a project's layout), Appearance Mode and Full
 /// screen work, and the mode tabs, Quick Export, Search and Volume, which act on a project, show disabled with a
 /// tooltip that says to open or create one. On Home no mode tab is the shown one.
-pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
+pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, under_menus: bool) {
     let title = Title::new(app.document_title());
     let project_open = app.project_open();
     let home = app.ui.mode == Mode::Home;
-    let show_menu_bar = app.ui.show_menu_bar;
     // The start and the end of the bar run one after the other inside one bar pass, never nested,
     // and both edit the app.
     let app = RefCell::new(app);
     // The project title shows under a native window frame too, as production's header always
     // showed it.
-    // Production centred the title in the room between the menus and the end controls, not on the window.
+    // The title is centred in the room between the tabs and the end controls, not on the window.
     // Its popups (the workspace list, Quick Export) open under the bar, as production's hung from the bar's bottom edge.
-    let bar = TitleBar::new().title_when_native().title_centre(TitleCentre::Gap).popups_below().show_titled(
+    let mut bar = TitleBar::new().title_when_native().title_centre(TitleCentre::Gap).popups_below();
+    if under_menus {
+        // the row above has the window's ends: this one is laid out as in a window whose frame is the system's
+        bar = bar.frame(Frame::Native);
+    }
+    let bar = bar.show_titled(
         ui,
         title,
         |ui, _| {
@@ -97,9 +119,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                 app.ui.mode = Mode::Home;
             }
             let current = MODES.iter().position(|mode| *mode == app.ui.mode);
-            // The mode tabs are as wide as their titles, so the menus follow them and the title
-            // keeps the rest of the bar. They stand apart as large tabs, in the large regular type,
-            // above the menus beside them.
+            // The mode tabs are as wide as their titles, so the title keeps the rest of the bar.
             let mut strip = TabStrip::new(tl!("Mode").to_string()).kind(TabKind::Text).large().sizing(Sizing::Content);
             // On Home no tab is the shown one.
             if let Some(current) = current {
@@ -133,9 +153,6 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                     // `set_mode` stops the transports before Export, which only previews
                     app.set_mode(MODES[at.min(MODES.len() - 1)]);
                 }
-            }
-            if show_menu_bar {
-                MenuBarUi::new(&app.menu_bar).show(ui);
             }
         },
         |ui, _| {
@@ -193,10 +210,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             }
         },
     );
-    // The bar only reports its Close button. The close goes the way of File ▸ Exit, so unsaved changes ask first (#5683).
-    if bar.close_requested {
-        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-    }
+    close_if(bar.close_requested, ui);
 }
 
 /// The tooltip of a control that acts on a project while none is open.

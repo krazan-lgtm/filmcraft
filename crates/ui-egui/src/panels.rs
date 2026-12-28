@@ -8,7 +8,9 @@ pub mod caption_export;
 pub mod caption_import;
 pub mod caption_styles;
 pub(crate) mod chooser;
+pub(crate) mod claude_common;
 pub mod claude_effects;
+pub mod claude_podcast;
 pub mod claude_transitions;
 pub mod clip_dialogs;
 pub mod clip_mismatch;
@@ -219,6 +221,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::TextToSpeech => tts::show(app, ui),
         PanelKind::CaptionStyles => caption_styles::show(app, ui, rect),
         PanelKind::ClaudeEffects => claude_effects::show(app, ui, rect),
+        PanelKind::ClaudePodcast => claude_podcast::show(app, ui, rect),
         PanelKind::ClaudeTransitions => claude_transitions::show(app, ui, rect),
         PanelKind::ProjectNotes => notes::show(app, ui),
         other => {

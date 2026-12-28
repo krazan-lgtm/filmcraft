@@ -1378,6 +1378,19 @@ pub struct PlaybackMeter {
     /// Frames advanced per displayed frame (speed), and direction.
     step: i64,
     adaptive_reduced: bool,
+    /// How many times this run halved the resolution because frames dropped.
+    relief: u8,
+    /// Frames counted when the last step was judged, and how many more to let pass before judging again.
+    judged: (u64, u64),
+    settle: u64,
+}
+
+/// The lowest scale a playing monitor goes down to by itself.
+const RELIEF_FLOOR: f32 = 0.125;
+
+/// `scale` halved `relief` times, no lower than an eighth of the frame (or `scale` itself where that is lower already).
+pub(crate) fn relieved(scale: f32, relief: u8) -> f32 {
+    (scale * 0.5f32.powi(i32::from(relief))).max(RELIEF_FLOOR.min(scale))
 }
 
 impl PlaybackMeter {
@@ -1389,8 +1402,29 @@ impl PlaybackMeter {
         self.adaptive_reduced
     }
 
+    /// How many times to halve the resolution for the frames to come. A step down is taken when a third of the last dozen
+    /// frames dropped, and holds for the run; after it the frames still rendering at the old scale are not judged.
+    pub(crate) fn relief(&mut self) -> u8 {
+        let (shown, dropped) = self.counts();
+        let (new_shown, new_dropped) = (shown.saturating_sub(self.judged.0), dropped.saturating_sub(self.judged.1));
+        let seen = new_shown + new_dropped;
+        if self.settle > 0 {
+            if seen >= self.settle {
+                (self.settle, self.judged) = (0, (shown, dropped));
+            }
+        } else if new_dropped >= 4 && new_dropped * 3 >= seen {
+            self.relief = (self.relief + 1).min(3);
+            (self.settle, self.judged) = (8, (shown, dropped));
+        } else if seen >= 12 {
+            self.judged = (shown, dropped);
+        }
+        self.relief
+    }
+
+    /// Starts counting a run. It begins one step above the resolution the last run came down to, so the same heavy part
+    /// does not stutter from the top every time, and a light one gets its picture back.
     pub fn start(&mut self, speed: f64) {
-        *self = Self { step: (speed.abs().max(1.0) as i64) * if speed < 0.0 { -1 } else { 1 }, ..Default::default() };
+        *self = Self { relief: self.relief.saturating_sub(1), step: (speed.abs().max(1.0) as i64) * if speed < 0.0 { -1 } else { 1 }, ..Default::default() };
     }
 
     /// Record one display refresh: `frame` is due now and `exact` says whether it is on screen.
@@ -2094,6 +2128,27 @@ mod tests {
         assert!(meter.adaptive_pressure());
         meter.start(1.0);
         assert!(!meter.adaptive_pressure());
+    }
+
+    #[test]
+    fn dropped_frames_step_the_resolution_down_and_a_steady_run_keeps_it() {
+        let mut meter = PlaybackMeter::default();
+        meter.start(1.0);
+        let run = |meter: &mut PlaybackMeter, from: i64, shown: bool| {
+            for frame in from..from + 40 {
+                meter.refresh(frame, shown);
+                meter.relief();
+            }
+            meter.relief()
+        };
+        assert_eq!(run(&mut meter, 0, true), 0);
+        let low = run(&mut meter, 40, false);
+        assert!(low > 1);
+        assert_eq!(run(&mut meter, 80, true), low, "it holds for the run");
+        assert!(super::relieved(0.5, low) < super::relieved(0.5, 1) && super::relieved(1.0, 200) > 0.0);
+        assert_eq!(super::relieved(0.0625, 3), 0.0625, "a lower choice of the user stays");
+        meter.start(1.0);
+        assert!(meter.relief() < low);
     }
 
     #[test]

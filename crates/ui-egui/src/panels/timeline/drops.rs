@@ -262,6 +262,41 @@ fn effect_preview(app: &FilmcraftApp, seq: &Sequence, spot: &Spot, effect: &str)
     Some(DropPreview::outline(l.track, TimeRange::new(l.start, l.end - l.start)))
 }
 
+/// A look over a clip goes on it; one for a part shows the span it covers, on the track its layer takes.
+fn look_preview(seq: &Sequence, spot: &Spot, name: &str, part: Option<f64>) -> Option<DropPreview> {
+    let Some(seconds) = part else {
+        let l = landing(seq, spot).filter(|l| l.kind == TrackKind::Video && !l.locked)?;
+        return Some(DropPreview::outline(l.track, TimeRange::new(l.start, l.end - l.start)));
+    };
+    if spot.at >= seq.duration() {
+        return None;
+    }
+    let range = filmcraft_engine::looks::part(seq, spot.at, seconds);
+    let band = DropBand::new(range, "dropPreview.look").tag(crate::i18n::t(name).to_string());
+    Some(DropPreview::Bands(vec![match filmcraft_engine::looks::part_track(seq, range) {
+        Some(track) => band.track(lane_id(track)),
+        None => band.new_track(LaneKind::Video),
+    }]))
+}
+
+/// The cut a dropped Claude transition goes to.
+fn cut_under(seq: &Sequence, spot: &Spot) -> Option<filmcraft_engine::transition_templates::Cut> {
+    filmcraft_engine::transition_templates::cut_at(seq, TrackId(spot.track?.0), spot.at)
+}
+
+fn cut_preview(seq: &Sequence, spot: &Spot, template: &str, seconds: Option<f64>) -> Option<DropPreview> {
+    let template = filmcraft_engine::transition_templates::find(template)?;
+    let cut = cut_under(seq, spot)?;
+    let range = match &cut.transition {
+        Some(old) => old.range(),
+        None => {
+            let length = Tick::from_seconds_f64(seconds.unwrap_or(template.seconds));
+            TimeRange::new(cut.at - length.mul_ratio(1, 2), length)
+        }
+    };
+    Some(DropPreview::span(lane_id(cut.track), range, cut.at, crate::i18n::t(template.name).to_string()))
+}
+
 /// The preview rule of the items, sources, templates, effects and Media Browser files dragged over
 /// the Timeline; bins are refused.
 pub(crate) fn rule(app: &FilmcraftApp) -> impl Fn(&DropHover<'_, DragPayload>) -> Option<DropPreview> + '_ {
@@ -273,6 +308,8 @@ pub(crate) fn rule(app: &FilmcraftApp) -> impl Fn(&DropHover<'_, DragPayload>) -
             DragPayload::Source(source) => item_preview(app, seq, &spot, source.item, Some(*source)),
             DragPayload::Template(_) => template_preview(app, seq, &spot),
             DragPayload::Effect(effect) => effect_preview(app, seq, &spot, effect),
+            DragPayload::Look { look, part, .. } => look_preview(seq, &spot, filmcraft_engine::looks::find(look)?.name, *part),
+            DragPayload::Transition { template, seconds } => cut_preview(seq, &spot, template, *seconds),
             DragPayload::Files(paths) if !paths.is_empty() => {
                 let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().to_string()).collect();
                 Some(files_preview(app, seq, &spot, &paths, true))
@@ -471,6 +508,8 @@ pub(crate) fn apply(app: &mut FilmcraftApp, ctx: &egui::Context, drop: &Timeline
             DragPayload::Source(source) => place_items(app, ctx, &spot, &[source.item], Some(*source)),
             DragPayload::Template(template) => apply_template(app, &spot, template),
             DragPayload::Effect(effect) => apply_effect(app, &spot, effect),
+            DragPayload::Look { look, strength, part } => apply_look(app, ctx, &spot, look, *strength, *part),
+            DragPayload::Transition { template, seconds } => apply_cut(app, ctx, &spot, template, *seconds),
             DragPayload::Files(paths) => place_browser_files(app, ctx, &spot, paths),
             DragPayload::Bin(_) => {}
         }
@@ -553,6 +592,40 @@ fn apply_effect(app: &mut FilmcraftApp, spot: &Spot, effect: &str) {
                 fail(app, e);
             }
         }
+        Err(e) => fail(app, e),
+    }
+}
+
+fn apply_look(app: &mut FilmcraftApp, ctx: &egui::Context, spot: &Spot, look: &str, strength: f64, part: Option<f64>) {
+    let Some(title) = filmcraft_engine::looks::find(look).map(|look| crate::i18n::t(look.name).to_string()) else { return };
+    let result = match part {
+        Some(length) => {
+            let params = json!({"look": look, "strength": strength, "length": length, "time": spot.at.0, "name": title});
+            app.session.execute("effects.addLook", params)
+        }
+        None => {
+            let Some(clip) = app.session.active_sequence().and_then(|seq| landing(seq, spot)).map(|l| l.clip) else { return };
+            app.session
+                .execute("effects.applyLook", json!({"look": look, "strength": strength, "clips": [clip.0]}))
+                .and_then(|_| app.session.execute("timeline.select", json!({"clips": [clip.0]})))
+        }
+    };
+    match result {
+        Ok(_) => crate::panels::claude_common::applied(app, ctx, tlf!("{name} applied", name = title)),
+        Err(e) => fail(app, e),
+    }
+}
+
+fn apply_cut(app: &mut FilmcraftApp, ctx: &egui::Context, spot: &Spot, template: &str, seconds: Option<f64>) {
+    let Some(title) = filmcraft_engine::transition_templates::find(template).map(|t| crate::i18n::t(t.name).to_string()) else { return };
+    let Some(cut) = app.session.active_sequence().and_then(|seq| cut_under(seq, spot)) else { return };
+    let mut params = json!({"template": template, "from": cut.from.0});
+    // a transition already there keeps its length
+    if let (None, Some(seconds)) = (&cut.transition, seconds) {
+        params["seconds"] = json!(seconds);
+    }
+    match app.session.execute("transitions.applyTemplate", params) {
+        Ok(_) => crate::panels::claude_common::applied(app, ctx, tlf!("{name} applied", name = title)),
         Err(e) => fail(app, e),
     }
 }

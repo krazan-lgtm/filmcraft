@@ -85,10 +85,16 @@ fn prepare_picture(app: &mut FilmcraftApp, ctx: &egui::Context, which: Which, mv
     rt.editing_picture = dragging && (rt.editing_picture || previous.is_some_and(|last| last != (frame, rev)));
     let editing = rt.editing_picture;
     let auto = res == crate::state::PlaybackRes::Auto && !mv.high_quality;
+    let relieves = playing
+        && app.smooth_playback
+        && app.session.prefs.playback.adapt_resolution
+        && !mv.high_quality
+        && mv.cpu_preview != craft_preview_policy::Mode::Accuracy;
     let meter = if which == Which::Program { &mut app.playback.meter } else { &mut app.source_playback.clock.meter };
     let pressure = editing || (auto && playing && mv.cpu_preview == craft_preview_policy::Mode::Adaptive && meter.adaptive_pressure());
     let limit = mv.cpu_preview.scale_limit(auto, playing || editing, pressure);
-    let scale = quantize_scale(res.scale().min(limit as f32));
+    let relief = if relieves { meter.relief() } else { 0 };
+    let scale = quantize_scale(crate::frames::relieved(res.scale().min(limit as f32), relief));
     let size_key = (scale * 1000.0) as u32;
     // render previews are opaque, so the grid and Display Mode ▸ Alpha take live renders
     let live = grid || display == DisplayMode::Alpha;

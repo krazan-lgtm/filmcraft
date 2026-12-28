@@ -13,6 +13,8 @@ mod caption_styles_ui;
 mod captions_font_ui;
 mod cinema_ui;
 mod claude_effects_ui;
+mod claude_mouse_ui;
+mod claude_podcast_ui;
 mod claude_transitions_ui;
 mod click_to_play_ui;
 mod clip_audio_ui;

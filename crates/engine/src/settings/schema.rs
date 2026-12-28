@@ -570,6 +570,8 @@ pub(super) static CATEGORIES: &[Category] = &[
             pending("playback.enableTransmit", "Enable External Video Output"),
             b("playback.disableVideoInBackground", "Disable video output when in the background", false),
             b("playback.draftDecode", "Draft decoding at reduced playback resolution (H.264: faster, some frames less filtered)", true),
+            b("playback.adaptResolution", "Lower the resolution while playback drops frames", true),
+            b("playback.autoPrepare", "Prepare heavy effects automatically when you stop editing", true),
             f("playback.hardwareDecoding", "Hardware decoding", Kind::Choice(HW_DECODE), true),
             Row::Note(
                 "Hardware decoding: Auto uses the system's video decoder (VideoToolbox on macOS, Media Foundation on Windows, VA-API (H.264, HEVC and AV1) or NVDEC (H.264, HEVC and VP8) on Linux) for the streams it supports, and FilmCraft's own decoder for everything else or if the hardware fails. Media that is already open keeps its decoder until it is reopened.",
